@@ -201,7 +201,7 @@ export const RobotGuide: React.FC<RobotGuideProps> = ({ onComplete, isGenerating
   const area = info.length && info.width ? Math.round(info.length * info.width) : null;
 
   return (
-    <div className="fixed bottom-5 right-5 z-[60] no-print flex flex-col items-end gap-3 pointer-events-none">
+    <div className="fixed bottom-20 right-4 md:bottom-6 md:right-6 z-[60] no-print flex flex-col items-end gap-3 pointer-events-none">
       {/* Chat Panel */}
       <AnimatePresence>
         {isOpen && (

@@ -22,6 +22,7 @@ import { MarketPrices } from './components/MarketPrices';
 import { ProjectsView } from './components/ProjectsView';
 import { ArchitectureLibrary } from './components/ArchitectureLibrary';
 import { RobotGuide, type RobotCollectedInfo } from './components/RobotGuide';
+import Navigation, { type NavTabId } from './components/Navigation';
 
 // --- CONFIGURATION ---
 const ADMIN_PASSCODE = '090.6381-186';
@@ -422,6 +423,9 @@ export default function App() {
   const [result, setResult] = useState<any>(null);
   const [pairedResults, setPairedResults] = useState<{ quote: any; contract: any } | null>(null);
   const [activeDocTab, setActiveDocTab] = useState<'quote' | 'contract'>('quote');
+  const [referenceTab, setReferenceTab] = useState<'projects' | 'library'>('projects');
+  const [showAdminModal, setShowAdminModal] = useState(false);
+  const [adminPasswordInput, setAdminPasswordInput] = useState('');
   const [expandedCat, setExpandedCat] = useState<string | null>('pricing');
   const [exporting, setExporting] = useState(false);
   const [isReviewingLegal, setIsReviewingLegal] = useState(false);
@@ -782,50 +786,63 @@ export default function App() {
     }
   };
 
+  const activeNavTab: NavTabId | '' =
+    view === 'home'
+      ? 'home'
+      : view === 'generator' || view === 'processing' || view === 'result'
+      ? 'create'
+      : view === 'market'
+      ? 'pricing'
+      : view === 'projects' || view === 'library'
+      ? 'reference'
+      : view === 'workflow'
+      ? 'process'
+      : '';
+
+  const handleChangeNavTab = (tabId: NavTabId) => {
+    setResult(null);
+    if (tabId === 'home') setView('home');
+    else if (tabId === 'create') setView('generator');
+    else if (tabId === 'pricing') setView('market');
+    else if (tabId === 'reference') setView(referenceTab);
+    else if (tabId === 'process') setView('workflow');
+  };
+
+  const handleOpenAdmin = () => {
+    if (isAdmin) {
+      setResult(null);
+      setView('internal');
+    } else {
+      setAdminPasswordInput('');
+      setShowAdminModal(true);
+    }
+  };
+
+  const handleAdminModalSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (adminPasswordInput.trim() === ADMIN_PASSCODE) {
+      localStorage.setItem('phoxanh_role', 'admin');
+      setIsAdmin(true);
+      setHasEnteredApp(true);
+      setShowAdminModal(false);
+      setAdminPasswordInput('');
+      setResult(null);
+      setView('internal');
+    } else {
+      alert('Mật khẩu quản lý không đúng.');
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#f8fafc] text-slate-900 font-sans selection:bg-sky-200">
-      <Header
-        currentUser={user}
+      <Navigation
+        activeTab={activeNavTab}
+        onChangeTab={handleChangeNavTab}
         isAdmin={isAdmin}
-        onAdminLogin={() => {
-          localStorage.setItem('phoxanh_role', 'admin');
-          setIsAdmin(true);
-          setHasEnteredApp(true);
-        }}
-        onSwitchToGuest={() => {
-          localStorage.removeItem('phoxanh_role');
-          setIsAdmin(false);
-          setHasEnteredApp(true);
-        }}
+        onOpenAdmin={handleOpenAdmin}
       />
-      
-      <div className="bg-white/80 backdrop-blur-xl border-b border-slate-200/50 sticky top-[68px] z-40 no-print shadow-sm">
-        <div className="container mx-auto flex overflow-x-auto scrollbar-hide">
-          <button onClick={() => { setView('home'); setResult(null); }} className={`px-4 py-3 md:px-8 md:py-5 text-[11px] font-bold uppercase tracking-widest border-b-2 transition-all whitespace-nowrap flex items-center gap-2 ${view === 'home' ? 'border-sky-500 text-sky-600 bg-sky-50/30' : 'border-transparent text-slate-400 hover:text-slate-700 hover:bg-slate-50'}`}>
-            <HomeIcon size={16}/> Dự án của tôi
-          </button>
-          <button onClick={() => { setView('generator'); setResult(null); }} className={`px-4 py-3 md:px-8 md:py-5 text-[11px] font-bold uppercase tracking-widest border-b-2 transition-all whitespace-nowrap flex items-center gap-2 ${view === 'generator' ? 'border-sky-500 text-sky-600 bg-sky-50/30' : 'border-transparent text-slate-400 hover:text-slate-700 hover:bg-slate-50'}`}>
-            <PenTool size={16}/> Tạo hồ sơ mới
-          </button>
-          <button onClick={() => { setView('workflow'); setResult(null); }} className={`px-4 py-3 md:px-8 md:py-5 text-[11px] font-bold uppercase tracking-widest border-b-2 transition-all whitespace-nowrap flex items-center gap-2 ${view === 'workflow' ? 'border-sky-500 text-sky-600 bg-sky-50/30' : 'border-transparent text-slate-400 hover:text-slate-700 hover:bg-slate-50'}`}>
-            <ClipboardList size={16}/> Quy trình thi công
-          </button>
-          <button onClick={() => { setView('internal'); setResult(null); }} className={`px-4 py-3 md:px-8 md:py-5 text-[11px] font-bold uppercase tracking-widest border-b-2 transition-all whitespace-nowrap flex items-center gap-2 ${view === 'internal' ? 'border-sky-500 text-sky-600 bg-sky-50/30' : 'border-transparent text-slate-400 hover:text-slate-700 hover:bg-slate-50'}`}>
-            <FileText size={16}/> Tài liệu nội bộ
-          </button>
-          <button onClick={() => { setView('market'); setResult(null); }} className={`px-4 py-3 md:px-8 md:py-5 text-[11px] font-bold uppercase tracking-widest border-b-2 transition-all whitespace-nowrap flex items-center gap-2 ${view === 'market' ? 'border-sky-500 text-sky-600 bg-sky-50/30' : 'border-transparent text-slate-400 hover:text-slate-700 hover:bg-slate-50'}`}>
-            <TrendingUp size={16}/> Đơn giá thị trường
-          </button>
-          <button onClick={() => { setView('projects'); setResult(null); }} className={`px-4 py-3 md:px-8 md:py-5 text-[11px] font-bold uppercase tracking-widest border-b-2 transition-all whitespace-nowrap flex items-center gap-2 ${view === 'projects' ? 'border-sky-500 text-sky-600 bg-sky-50/30' : 'border-transparent text-slate-400 hover:text-slate-700 hover:bg-slate-50'}`}>
-            <Briefcase size={16}/> Dự án đã thực hiện
-          </button>
-          <button onClick={() => { setView('library'); setResult(null); }} className={`px-4 py-3 md:px-8 md:py-5 text-[11px] font-bold uppercase tracking-widest border-b-2 transition-all whitespace-nowrap flex items-center gap-2 ${view === 'library' ? 'border-sky-500 text-sky-600 bg-sky-50/30' : 'border-transparent text-slate-400 hover:text-slate-700 hover:bg-slate-50'}`}>
-            <ImageIcon size={16}/> Thư viện kiến trúc
-          </button>
-        </div>
-      </div>
 
-      <main className="container mx-auto py-6 md:py-10 px-4 md:px-6">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-20 pb-24 md:pb-10 print:max-w-none print:px-0 print:pt-0 print:pb-0">
         <AnimatePresence mode="wait">
         {view === 'home' && (
             <motion.div 
@@ -946,15 +963,44 @@ export default function App() {
             </motion.div>
         )}
 
-        {view === 'projects' && (
-            <motion.div key="projects" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={{ duration: 0.4 }}>
-                <ProjectsView isAuthenticated={isAdmin} />
-            </motion.div>
-        )}
+        {(view === 'projects' || view === 'library') && (
+            <motion.div key="reference" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={{ duration: 0.4 }} className="space-y-6">
+                <div className="inline-flex bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm">
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setReferenceTab('projects');
+                            setView('projects');
+                        }}
+                        className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
+                            view === 'projects'
+                                ? 'bg-sky-600 text-white shadow-sm'
+                                : 'text-slate-600 hover:bg-slate-100'
+                        }`}
+                    >
+                        <Briefcase size={15} /> Dự án đã thực hiện
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setReferenceTab('library');
+                            setView('library');
+                        }}
+                        className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
+                            view === 'library'
+                                ? 'bg-sky-600 text-white shadow-sm'
+                                : 'text-slate-600 hover:bg-slate-100'
+                        }`}
+                    >
+                        <ImageIcon size={15} /> Thư viện kiến trúc
+                    </button>
+                </div>
 
-        {view === 'library' && (
-            <motion.div key="library" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={{ duration: 0.4 }}>
-                <ArchitectureLibrary isAuthenticated={isAdmin} />
+                {view === 'projects' ? (
+                    <ProjectsView isAuthenticated={isAdmin} />
+                ) : (
+                    <ArchitectureLibrary isAuthenticated={isAdmin} />
+                )}
             </motion.div>
         )}
 
@@ -1141,6 +1187,19 @@ export default function App() {
                         }} className="bg-emerald-600 text-white px-6 py-2 rounded-xl text-xs font-bold uppercase flex items-center gap-2 hover:bg-emerald-700 transition-all">
                             <ShieldCheck size={14}/> Lưu tài liệu
                         </button>
+                        {isAdmin && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    localStorage.removeItem('phoxanh_role');
+                                    setIsAdmin(false);
+                                    setView('home');
+                                }}
+                                className="bg-slate-100 hover:bg-red-50 text-slate-600 hover:text-red-600 border border-slate-200 hover:border-red-200 px-4 py-2 rounded-xl text-xs font-bold uppercase transition-all"
+                            >
+                                Thoát Quản lý
+                            </button>
+                        )}
                     </div>
                 </div>
                 <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm">
@@ -1241,21 +1300,76 @@ export default function App() {
         </AnimatePresence>
       </main>
 
-      <footer className="py-12 border-t border-slate-200 bg-white no-print">
-        <div className="container mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-6">
-            <div className="flex items-center gap-3 opacity-50">
-                <div className="bg-slate-800 p-2 rounded text-white font-black text-xs">PX</div>
+      <footer className="py-10 pb-24 md:pb-10 border-t border-slate-200 bg-white no-print">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row justify-between items-center gap-6">
+            <div className="flex items-center gap-3 opacity-60">
+                <div className="bg-slate-900 p-2 rounded-lg text-sky-400 font-black text-xs">PX</div>
                 <span className="text-[10px] font-bold uppercase tracking-widest">Phố Xanh AI © {new Date().getFullYear()} - Công nghệ nhà thầu số</span>
             </div>
             <div className="flex gap-8 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
                 <button type="button" onClick={() => setView('workflow')} className="hover:text-sky-600 uppercase">Quy trình</button>
                 <button type="button" onClick={() => setView('generator')} className="hover:text-sky-600 uppercase">Tạo hồ sơ</button>
-                <button type="button" onClick={() => setView('internal')} className="hover:text-sky-600 uppercase">Tài liệu nội bộ</button>
+                <button type="button" onClick={handleOpenAdmin} className="hover:text-sky-600 uppercase">Tài liệu nội bộ</button>
             </div>
         </div>
       </footer>
 
       <RobotGuide onComplete={handleRobotComplete} isGenerating={loading} />
+
+      <AnimatePresence>
+        {showAdminModal && (
+          <motion.div
+            key="admin-modal"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm no-print"
+            onClick={() => setShowAdminModal(false)}
+          >
+            <motion.form
+              initial={{ opacity: 0, scale: 0.95, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 8 }}
+              onClick={e => e.stopPropagation()}
+              onSubmit={handleAdminModalSubmit}
+              className="w-full max-w-sm bg-white rounded-3xl shadow-2xl border border-slate-200 p-6 space-y-4"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-slate-900 text-sky-400 flex items-center justify-center">
+                  <ShieldCheck size={20} />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">Chế độ Quản lý</h3>
+                  <p className="text-xs text-slate-500">Truy cập Tài liệu nội bộ & chỉnh sửa dữ liệu</p>
+                </div>
+              </div>
+              <input
+                type="password"
+                autoFocus
+                value={adminPasswordInput}
+                onChange={e => setAdminPasswordInput(e.target.value)}
+                placeholder="Nhập mật khẩu quản lý..."
+                className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500"
+              />
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAdminModal(false)}
+                  className="flex-1 py-2.5 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 py-2.5 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-sky-600 transition-colors"
+                >
+                  Đăng nhập
+                </button>
+              </div>
+            </motion.form>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <style dangerouslySetInnerHTML={{ __html: `
         @media print {
@@ -1296,76 +1410,3 @@ export default function App() {
     </div>
   );
 }
-
-const Header = ({ currentUser, isAdmin, onAdminLogin, onSwitchToGuest }: {currentUser: any, isAdmin: boolean, onAdminLogin: () => void, onSwitchToGuest: () => void}) => {
-  return (
-  <nav className="bg-white/80 backdrop-blur-xl border-b border-slate-200/60 sticky top-0 z-50 no-print transition-all">
-    <div className="container mx-auto px-6 py-4 flex justify-between items-center">
-      <div className="flex items-center gap-4">
-        <div className="bg-slate-900 p-2.5 rounded-xl shadow-md ring-1 ring-slate-900/5">
-            <HardHat size={20} className="text-sky-400" />
-        </div>
-        <div>
-          <h1 className="font-display font-extrabold text-[1.35rem] tracking-tight leading-none text-slate-900">
-            PHỐ XANH <span className="text-sky-500 bg-sky-50/50 px-1.5 rounded-md border border-sky-100 ml-0.5">AI</span>
-          </h1>
-          <p className="text-[9px] text-slate-500 uppercase font-bold tracking-[0.2em] mt-1.5">Hệ Thống Quản Trị Nhà Thầu</p>
-        </div>
-      </div>
-      <div className="flex items-center gap-4">
-        <div className="hidden md:flex bg-slate-100 rounded-xl p-1 border border-slate-200 shadow-inner">
-          <button 
-            onClick={() => {
-              if (isAdmin) {
-                onSwitchToGuest();
-              }
-            }}
-            className={`px-4 py-2 rounded-lg text-[11px] font-bold uppercase tracking-wider transition-all ${
-              !isAdmin
-                ? "bg-white text-slate-800 shadow-sm" 
-                : "text-slate-500 hover:text-slate-700"
-            }`}
-          >
-            Chế độ Xem
-          </button>
-          <button 
-            onClick={() => {
-              if (!isAdmin) {
-                 const key = prompt("Vui lòng nhập mật khẩu Quản lý:");
-                 if (key === ADMIN_PASSCODE) {
-                     onAdminLogin();
-                 } else if (key) {
-                     alert("Mật khẩu không đúng.");
-                 }
-              }
-            }}
-            className={`px-4 py-2 rounded-lg text-[11px] font-bold uppercase tracking-wider transition-all ${
-              isAdmin
-                ? "bg-white text-sky-600 shadow-sm border border-sky-100" 
-                : "text-slate-500 hover:text-slate-700"
-            }`}
-          >
-            Chế độ Quản lý
-          </button>
-        </div>
-        
-        {isAdmin && (
-           <button 
-             onClick={onSwitchToGuest}
-             className="hidden md:flex items-center gap-2 px-4 py-2 bg-slate-50/50 hover:bg-red-50 rounded-xl text-[11px] font-bold uppercase tracking-wider transition-all border border-slate-200 hover:border-red-200 hover:text-red-600 text-slate-500 shadow-sm"
-             title="Thoát chế độ quản lý"
-           >
-             Thoát Quản lý
-           </button>
-        )}
-        {currentUser && (
-          <div className="hidden md:flex bg-emerald-50/50 px-4 py-2 rounded-xl text-[10px] uppercase tracking-wider border border-emerald-100 text-emerald-700 font-bold items-center gap-3 shadow-sm">
-            <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)] animate-pulse"></div>
-            Online
-          </div>
-        )}
-      </div>
-    </div>
-  </nav>
-  );
-};
