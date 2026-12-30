@@ -72,11 +72,9 @@ export const RobotGuide: React.FC<RobotGuideProps> = ({ onComplete, isGenerating
   }, [messages, isSending, isOpen]);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      if (!isOpen) setShowBubble(true);
-    }, 800);
+    const timer = setTimeout(() => setShowBubble(false), 5000);
     return () => clearTimeout(timer);
-  }, [isOpen]);
+  }, []);
 
   const handleToggleOpen = () => {
     if (draggingRef.current) return;

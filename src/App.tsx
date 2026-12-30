@@ -154,7 +154,7 @@ const LoginScreen = ({ onAdminLogin, onGuestLogin }: { onAdminLogin: () => void,
                         <input 
                             type="password" 
                             className="w-full p-4 bg-slate-50/50 border border-slate-200 rounded-2xl focus:outline-none focus:ring-4 focus:ring-sky-500/20 focus:border-sky-500 font-mono text-sm transition-all shadow-inner"
-                            placeholder="Nhập mật khẩu để quản lý thư viện & dự án..."
+                            placeholder="Nhập mật khẩu quản lý..."
                             value={key}
                             onChange={e => setKey(e.target.value)}
                         />
@@ -1055,15 +1055,21 @@ export default function App() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="space-y-1">
                             <label className="text-[10px] font-black text-slate-400 uppercase tracking-tighter ml-1">Loại công trình</label>
-                            <select className="w-full p-4 rounded-xl border border-slate-200 bg-slate-50/50 text-sm font-bold focus:border-sky-500 focus:ring-4 focus:ring-sky-500/10 outline-none transition-all shadow-inner" value={formData.buildingType} onChange={e => setFormData({...formData, buildingType: e.target.value})}>
-                                {BUILDING_TYPES.map(p => <option key={p} value={p}>{p}</option>)}
-                            </select>
+                            <div className="relative">
+                                <select className="w-full appearance-none p-4 pr-10 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-900 focus:border-sky-600 focus:ring-2 focus:ring-sky-100 outline-none transition-all cursor-pointer" value={formData.buildingType} onChange={e => setFormData({...formData, buildingType: e.target.value})}>
+                                    {BUILDING_TYPES.map(p => <option key={p} value={p}>{p}</option>)}
+                                </select>
+                                <ChevronDown className="pointer-events-none w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2" />
+                            </div>
                         </div>
                         <div className="space-y-1">
                             <label className="text-[10px] font-black text-slate-400 uppercase tracking-tighter ml-1">Địa điểm thi công</label>
-                            <select className="w-full p-4 rounded-xl border border-slate-200 bg-slate-50/50 text-sm font-bold focus:border-sky-500 focus:ring-4 focus:ring-sky-500/10 outline-none transition-all shadow-inner" value={formData.location} onChange={e => setFormData({...formData, location: e.target.value})}>
-                                {VIETNAM_PROVINCES.map(p => <option key={p} value={p}>{p}</option>)}
-                            </select>
+                            <div className="relative">
+                                <select className="w-full appearance-none p-4 pr-10 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-900 focus:border-sky-600 focus:ring-2 focus:ring-sky-100 outline-none transition-all cursor-pointer" value={formData.location} onChange={e => setFormData({...formData, location: e.target.value})}>
+                                    {VIETNAM_PROVINCES.map(p => <option key={p} value={p}>{p}</option>)}
+                                </select>
+                                <ChevronDown className="pointer-events-none w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2" />
+                            </div>
                         </div>
                     </div>
                     
@@ -1161,7 +1167,7 @@ export default function App() {
                             <label htmlFor="useInternal" className="text-[11px] font-bold uppercase tracking-wider text-slate-700 cursor-pointer">Sử dụng Tài liệu nội bộ</label>
                         </div>
 
-                        <button onClick={handleGenerate} disabled={loading || !formData.subType} className="w-full sm:w-auto px-8 py-4 bg-slate-900 text-white font-bold uppercase tracking-widest rounded-xl hover:bg-sky-600 hover:shadow-lg hover:shadow-sky-500/20 disabled:opacity-50 disabled:bg-slate-300 transition-all flex items-center justify-center gap-2">
+                        <button onClick={handleGenerate} disabled={loading || !formData.subType} className="w-full sm:w-auto px-8 py-4 rounded-xl font-bold text-sm uppercase tracking-wider transition-colors bg-sky-600 text-white hover:bg-sky-700 hover:shadow-lg hover:shadow-sky-500/20 disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed disabled:hover:bg-slate-200 disabled:shadow-none flex items-center justify-center gap-2">
                             {loading ? <Loader2 className="animate-spin" size={18} /> : <ShieldCheck size={18}/>}
                             {loading ? "Đang xử lý phân tích..." : "Tạo Hồ Sơ Mới"}
                         </button>

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Loader2, FileDown, Folder, CheckCircle } from 'lucide-react';
+import { Loader2, FileDown, Folder, CheckCircle, ChevronDown } from 'lucide-react';
 import * as htmlToImage from 'html-to-image';
 
 export const GoogleDriveExport = ({ result }: { result: any }) => {
@@ -167,16 +167,19 @@ export const GoogleDriveExport = ({ result }: { result: any }) => {
           <h4 className="text-xs font-bold text-slate-800 uppercase mb-3 flex items-center gap-2">
             <Folder size={14} /> Chọn thư mục lưu
           </h4>
-          <select 
-            className="w-full p-2 text-sm border border-slate-200 rounded-lg mb-3 focus:outline-none focus:border-blue-500"
-            value={selectedFolderId}
-            onChange={(e) => setSelectedFolderId(e.target.value)}
-          >
-            <option value="">Thư mục gốc (My Drive)</option>
-            {folders.map(f => (
-              <option key={f.id} value={f.id}>{f.name}</option>
-            ))}
-          </select>
+          <div className="relative mb-3">
+            <select
+              className="w-full appearance-none p-2 pr-9 text-sm border border-slate-200 rounded-lg bg-white text-slate-900 focus:outline-none focus:border-blue-500 cursor-pointer"
+              value={selectedFolderId}
+              onChange={(e) => setSelectedFolderId(e.target.value)}
+            >
+              <option value="">Thư mục gốc (My Drive)</option>
+              {folders.map(f => (
+                <option key={f.id} value={f.id}>{f.name}</option>
+              ))}
+            </select>
+            <ChevronDown className="pointer-events-none w-4 h-4 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2" />
+          </div>
           <div className="flex gap-2">
             <button 
               onClick={() => setShowFolderSelect(false)}

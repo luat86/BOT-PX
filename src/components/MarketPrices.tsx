@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Loader2, RefreshCw, MapPin, Home, DollarSign, TrendingUp } from 'lucide-react';
+import { Loader2, RefreshCw, MapPin, Home, DollarSign, TrendingUp, ChevronDown } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
 const VIETNAM_PROVINCES = ["Hà Nội", "TP. Hồ Chí Minh", "Đà Nẵng", "Cần Thơ", "Bình Dương", "Đồng Nai", "Long An", "Bà Rịa - Vũng Tàu", "Khác"];
@@ -65,25 +65,31 @@ export const MarketPrices = () => {
             <label className="text-sm font-bold text-slate-700 flex items-center gap-2">
               <MapPin size={16} className="text-sky-500" /> Khu vực
             </label>
-            <select 
-              className="w-full p-3 border border-slate-200 rounded-xl bg-white focus:ring-2 focus:ring-sky-500 outline-none"
-              value={location}
-              onChange={e => setLocation(e.target.value)}
-            >
-              {VIETNAM_PROVINCES.map(p => <option key={p} value={p}>{p}</option>)}
-            </select>
+            <div className="relative">
+              <select
+                className="w-full appearance-none p-3 pr-10 border border-slate-200 rounded-xl bg-white text-sm text-slate-900 focus:border-sky-600 focus:ring-2 focus:ring-sky-100 outline-none cursor-pointer"
+                value={location}
+                onChange={e => setLocation(e.target.value)}
+              >
+                {VIETNAM_PROVINCES.map(p => <option key={p} value={p}>{p}</option>)}
+              </select>
+              <ChevronDown className="pointer-events-none w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2" />
+            </div>
           </div>
           <div className="space-y-2">
             <label className="text-sm font-bold text-slate-700 flex items-center gap-2">
               <Home size={16} className="text-sky-500" /> Loại hình công trình
             </label>
-            <select 
-              className="w-full p-3 border border-slate-200 rounded-xl bg-white focus:ring-2 focus:ring-sky-500 outline-none"
-              value={buildingType}
-              onChange={e => setBuildingType(e.target.value)}
-            >
-              {BUILDING_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
-            </select>
+            <div className="relative">
+              <select
+                className="w-full appearance-none p-3 pr-10 border border-slate-200 rounded-xl bg-white text-sm text-slate-900 focus:border-sky-600 focus:ring-2 focus:ring-sky-100 outline-none cursor-pointer"
+                value={buildingType}
+                onChange={e => setBuildingType(e.target.value)}
+              >
+                {BUILDING_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+              </select>
+              <ChevronDown className="pointer-events-none w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2" />
+            </div>
           </div>
         </div>
 

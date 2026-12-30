@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Building2, MapPin, Calendar, ArrowRight, Trash2, Plus, Upload, X } from 'lucide-react';
+import { Building2, MapPin, Calendar, ArrowRight, Trash2, Plus, Upload, X, ChevronDown } from 'lucide-react';
 import { motion } from 'motion/react';
 
 const INITIAL_PROJECTS = [
@@ -166,12 +166,15 @@ export const ProjectsView = ({ isAuthenticated }: { isAuthenticated: boolean }) 
                             <div className="grid grid-cols-3 gap-4">
                                 <div>
                                     <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Loại hình</label>
-                                    <select value={formData.type} onChange={e => setFormData({...formData, type: e.target.value})} className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 cursor-pointer">
-                                        <option value="Nhà phố">Nhà phố</option>
-                                        <option value="Biệt thự">Biệt thự</option>
-                                        <option value="Căn hộ">Căn hộ</option>
-                                        <option value="Văn phòng">Văn phòng</option>
-                                    </select>
+                                    <div className="relative mt-1">
+                                        <select value={formData.type} onChange={e => setFormData({...formData, type: e.target.value})} className="w-full appearance-none px-4 py-3 pr-10 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 cursor-pointer">
+                                            <option value="Nhà phố">Nhà phố</option>
+                                            <option value="Biệt thự">Biệt thự</option>
+                                            <option value="Căn hộ">Căn hộ</option>
+                                            <option value="Văn phòng">Văn phòng</option>
+                                        </select>
+                                        <ChevronDown className="pointer-events-none w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2" />
+                                    </div>
                                 </div>
                                 <div>
                                     <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Diện tích (m²)</label>

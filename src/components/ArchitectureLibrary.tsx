@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, Download, Heart, Trash2, Plus, Upload, X } from 'lucide-react';
+import { Search, Download, Heart, Trash2, Plus, Upload, X, ChevronDown } from 'lucide-react';
 
 const STYLES = ["Tất cả", "Hiện đại", "Tân cổ điển", "Indochine", "Tối giản (Minimalism)", "Bắc Âu (Scandinavian)"];
 
@@ -158,11 +158,14 @@ export const ArchitectureLibrary = ({ isAuthenticated }: { isAuthenticated: bool
                                 </div>
                                 <div>
                                     <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Phong cách</label>
-                                    <select value={formData.style} onChange={e => setFormData({...formData, style: e.target.value})} className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 cursor-pointer">
-                                        {STYLES.filter(s => s !== "Tất cả").map(style => (
-                                            <option key={style} value={style}>{style}</option>
-                                        ))}
-                                    </select>
+                                    <div className="relative mt-1">
+                                        <select value={formData.style} onChange={e => setFormData({...formData, style: e.target.value})} className="w-full appearance-none px-4 py-3 pr-10 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 cursor-pointer">
+                                            {STYLES.filter(s => s !== "Tất cả").map(style => (
+                                                <option key={style} value={style}>{style}</option>
+                                            ))}
+                                        </select>
+                                        <ChevronDown className="pointer-events-none w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2" />
+                                    </div>
                                 </div>
                             </div>
 
@@ -174,7 +177,7 @@ export const ArchitectureLibrary = ({ isAuthenticated }: { isAuthenticated: bool
                 </div>
             )}
 
-            <div className="flex flex-col sm:flex-row justify-between items-center gap-4 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm sticky top-[140px] z-30">
+            <div className="flex flex-col sm:flex-row justify-between items-center gap-4 bg-white/95 backdrop-blur border border-slate-200/80 border-b border-b-slate-200 px-4 py-3 rounded-2xl shadow-sm sticky top-16 z-30">
                 <div className="flex overflow-x-auto w-full sm:w-auto scrollbar-hide gap-2 pb-2 sm:pb-0">
                     {STYLES.map(style => (
                         <button 
