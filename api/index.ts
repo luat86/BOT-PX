@@ -162,6 +162,79 @@ ${content}`;
   }
 });
 
+app.post("/api/gemini/robot-parse", async (req, res) => {
+  try {
+    const message = String(req.body?.message || "").trim();
+    const current = req.body?.current || {};
+    if (!message) {
+      return res.status(400).json({ error: "MISSING_MESSAGE", message: "Vui lòng nhập thông tin." });
+    }
+
+    const ai = getAIClient();
+    const prompt = `Bạn là Robot AI tư vấn xây nhà của Phố Xanh AI (lịch sự, ngắn gọn, thân thiện, xưng "tôi" và gọi "Quý Khách").
+
+THÔNG TIN ĐÃ THU THẬP TRƯỚC ĐÓ:
+${JSON.stringify({
+  style: current.style || null,
+  length: current.length || null,
+  width: current.width || null,
+  floors: current.floors || null,
+  location: current.location || null,
+  address: current.address || null,
+  buildingType: current.buildingType || null,
+})}
+
+TIN NHẮN MỚI CỦA QUÝ KHÁCH:
+"${message}"
+
+NHIỆM VỤ:
+1. Trích xuất và GỘP thông tin mới với thông tin đã có (giữ nguyên các trường đã có nếu tin nhắn mới không sửa đổi).
+2. Chuẩn hóa "style": ưu tiên "Hiện đại Minimalist" hoặc "Tân cổ điển" nếu khách nhắc tới.
+3. Chuẩn hóa "length" (chiều dài, mét) và "width" (chiều rộng, mét) thành số dương (ví dụ "5x20" -> width: 5, length: 20; "dài 15 rộng 4" -> length: 15, width: 4).
+4. Chuẩn hóa "floors" (số tầng) thành số nguyên dương (ví dụ "1 trệt 2 lầu" -> 3 tầng, "nhà cấp 4" -> 1 tầng).
+5. "address": địa chỉ đầy đủ khách nhập (nếu có); "location": tỉnh/thành thuộc danh sách ["Hà Nội", "TP. Hồ Chí Minh", "Đà Nẵng", "Cần Thơ", "Bình Dương", "Đồng Nai", "Long An", "Bà Rịa - Vũng Tàu", "Khác"]. (Nếu khách ghi HCM/Sài Gòn/Thủ Đức/Q7... -> "TP. Hồ Chí Minh").
+6. "buildingType": thuộc danh sách ["Nhà phố", "Biệt thự", "Nhà cấp 4", "Căn hộ chung cư", "Văn phòng", "Khác"] (mặc định "Nhà phố" nếu chưa rõ).
+7. "ready": true CHỈ KHI đã có đủ length > 0, width > 0, floors > 0, và (address hoặc location).
+8. "reply": câu trả lời tiếng Việt ngắn gọn (1-3 câu). Nếu chưa đủ thông tin, nhắc nhẹ những mục còn thiếu. Nếu đã đủ ("ready": true), tóm tắt ngắn và mời Quý Khách bấm nút lập Báo giá kèm Hợp đồng.
+
+CHỈ trả về JSON hợp lệ đúng cấu trúc sau:
+{
+  "style": string | null,
+  "length": number | null,
+  "width": number | null,
+  "floors": number | null,
+  "location": string | null,
+  "address": string | null,
+  "buildingType": string | null,
+  "ready": boolean,
+  "reply": string
+}`;
+
+    const response = await ai.models.generateContent({
+      model: GEMINI_MODEL,
+      contents: prompt,
+      config: {
+        responseMimeType: "application/json",
+      },
+    });
+
+    const parsed = extractJson(response.text || "{}");
+    res.json({
+      style: parsed.style ?? current.style ?? null,
+      length: typeof parsed.length === "number" && parsed.length > 0 ? parsed.length : (current.length ?? null),
+      width: typeof parsed.width === "number" && parsed.width > 0 ? parsed.width : (current.width ?? null),
+      floors: typeof parsed.floors === "number" && parsed.floors > 0 ? Math.round(parsed.floors) : (current.floors ?? null),
+      location: parsed.location ?? current.location ?? null,
+      address: parsed.address ?? current.address ?? null,
+      buildingType: parsed.buildingType ?? current.buildingType ?? "Nhà phố",
+      ready: Boolean(parsed.ready),
+      reply: String(parsed.reply || "Tôi đã ghi nhận thông tin. Quý Khách vui lòng bổ sung phần còn thiếu nhé."),
+    });
+  } catch (error) {
+    handleGeminiError(res, error, "Robot AI tạm thời bận, Quý Khách vui lòng thử lại sau.");
+  }
+});
+
 app.post("/api/gemini/classify-document", async (req, res) => {
   try {
     const text = String(req.body?.text || "").trim();

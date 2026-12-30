@@ -21,6 +21,7 @@ import { WorkflowView } from './components/WorkflowView';
 import { MarketPrices } from './components/MarketPrices';
 import { ProjectsView } from './components/ProjectsView';
 import { ArchitectureLibrary } from './components/ArchitectureLibrary';
+import { RobotGuide, type RobotCollectedInfo } from './components/RobotGuide';
 
 // --- CONFIGURATION ---
 const ADMIN_PASSCODE = '090.6381-186';
@@ -419,6 +420,8 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [history, setHistory] = useState<any[]>([]);
   const [result, setResult] = useState<any>(null);
+  const [pairedResults, setPairedResults] = useState<{ quote: any; contract: any } | null>(null);
+  const [activeDocTab, setActiveDocTab] = useState<'quote' | 'contract'>('quote');
   const [expandedCat, setExpandedCat] = useState<string | null>('pricing');
   const [exporting, setExporting] = useState(false);
   const [isReviewingLegal, setIsReviewingLegal] = useState(false);
@@ -580,10 +583,21 @@ export default function App() {
         throw new Error(data.message || "Có lỗi xảy ra khi rà soát pháp lý.");
       }
 
+      const updatedContent = data.content || result.content;
       setResult((prev: any) => ({
         ...prev,
-        content: data.content || prev.content,
+        content: updatedContent,
       }));
+      if (pairedResults) {
+        setPairedResults(prev =>
+          prev
+            ? {
+                ...prev,
+                [activeDocTab]: { ...prev[activeDocTab], content: updatedContent },
+              }
+            : null
+        );
+      }
 
       alert("Đã rà soát và cập nhật các căn cứ pháp lý theo hệ thống pháp luật 2026 thành công!");
     } catch (error: any) {
@@ -688,11 +702,80 @@ export default function App() {
         throw new Error(data.message || "Có lỗi xảy ra khi khởi tạo hồ sơ.");
       }
 
+      setPairedResults(null);
       setResult(data);
       setView('result');
     } catch (e: any) {
       console.error("Initialization error:", e);
       alert(e?.message || "Có lỗi xảy ra khi khởi tạo hồ sơ. Vui lòng thử lại.");
+      setView('generator');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRobotComplete = async (info: RobotCollectedInfo) => {
+    const length = Number(info.length) || 0;
+    const width = Number(info.width) || 0;
+    const area = length > 0 && width > 0 ? String(Math.round(length * width)) : formData.area;
+    const floors = info.floors ? String(info.floors) : formData.floors;
+    const location = info.location && VIETNAM_PROVINCES.includes(info.location) ? info.location : 'TP. Hồ Chí Minh';
+    const buildingType = info.buildingType && BUILDING_TYPES.includes(info.buildingType) ? info.buildingType : 'Nhà phố';
+    const style = info.style || 'Hiện đại Minimalist';
+    const addressNote = info.address ? `Địa chỉ xây dựng: ${info.address}.` : `Khu vực: ${location}.`;
+    const quoteType = "Báo giá Thi công Trọn gói (Chìa khóa trao tay)";
+    const contractType = "Hợp đồng Kinh tế Thi công Xây dựng";
+
+    const nextFormData = {
+      ...formData,
+      buildingType,
+      location,
+      area,
+      floors,
+      subType: quoteType,
+      priceSource: 'market',
+      situation: `Phong cách thiết kế: ${style}. Kích thước lô đất: Dài ${length}m x Rộng ${width}m (${area}m²/sàn), quy mô ${floors} tầng. ${addressNote} Yêu cầu lập báo giá chi tiết kèm hợp đồng thi công cụ thể.`,
+    };
+
+    setFormData(nextFormData);
+    setLoading(true);
+    setView('processing');
+
+    try {
+      const [quoteRes, contractRes] = await Promise.all([
+        fetch('/api/gemini/generate-document', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            targetSubType: quoteType,
+            formData: nextFormData,
+            internalData: useInternalData ? internalData : '',
+            useInternalData,
+          }),
+        }),
+        fetch('/api/gemini/generate-document', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            targetSubType: contractType,
+            formData: nextFormData,
+            internalData: useInternalData ? internalData : '',
+            useInternalData,
+          }),
+        }),
+      ]);
+
+      const [quoteData, contractData] = await Promise.all([quoteRes.json(), contractRes.json()]);
+      if (!quoteRes.ok) throw new Error(quoteData.message || 'Không thể lập báo giá.');
+      if (!contractRes.ok) throw new Error(contractData.message || 'Không thể lập hợp đồng.');
+
+      setPairedResults({ quote: quoteData, contract: contractData });
+      setActiveDocTab('quote');
+      setResult(quoteData);
+      setView('result');
+    } catch (e: any) {
+      console.error('Robot generation error:', e);
+      alert(e?.message || 'Có lỗi xảy ra khi Robot AI lập Báo giá & Hợp đồng. Vui lòng thử lại.');
       setView('generator');
     } finally {
       setLoading(false);
@@ -1106,6 +1189,39 @@ export default function App() {
                         </button>
                     </div>
                 </div>
+
+                {pairedResults && (
+                  <div className="mb-6 flex flex-wrap gap-2 bg-white p-2 rounded-2xl border border-slate-200 shadow-sm no-print">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveDocTab('quote');
+                        setResult(pairedResults.quote);
+                      }}
+                      className={`flex-1 min-w-[160px] py-3 px-4 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all ${
+                        activeDocTab === 'quote'
+                          ? 'bg-sky-600 text-white shadow-md'
+                          : 'text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      <DollarSign size={16} /> 1. Báo giá trọn gói
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveDocTab('contract');
+                        setResult(pairedResults.contract);
+                      }}
+                      className={`flex-1 min-w-[160px] py-3 px-4 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all ${
+                        activeDocTab === 'contract'
+                          ? 'bg-[#0c4a6e] text-white shadow-md'
+                          : 'text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      <Scale size={16} /> 2. Hợp đồng xây dựng
+                    </button>
+                  </div>
+                )}
                 
                 <div className="no-print mx-auto" id="document-content-wrapper">
                     {result.mode === 'pricing' || result.title?.includes('Báo giá') ? 
@@ -1138,6 +1254,8 @@ export default function App() {
             </div>
         </div>
       </footer>
+
+      <RobotGuide onComplete={handleRobotComplete} isGenerating={loading} />
 
       <style dangerouslySetInnerHTML={{ __html: `
         @media print {
