@@ -166,14 +166,54 @@ app.post("/api/gemini/robot-parse", async (req, res) => {
   try {
     const message = String(req.body?.message || "").trim();
     const current = req.body?.current || {};
+    const activeTab = String(req.body?.activeTab || "Trang chủ").trim();
+    const history = Array.isArray(req.body?.history) ? req.body.history.slice(-6) : [];
     if (!message) {
       return res.status(400).json({ error: "MISSING_MESSAGE", message: "Vui lòng nhập thông tin." });
     }
 
-    const ai = getAIClient();
-    const prompt = `Bạn là Robot AI tư vấn xây nhà của Phố Xanh AI (lịch sự, ngắn gọn, thân thiện, xưng "tôi" và gọi "Quý Khách").
+    const historyText = history
+      .map((m: any) => `${m?.role === "user" ? "Khách" : "Trợ lý"}: ${String(m?.text || "").slice(0, 400)}`)
+      .join("\n");
 
-THÔNG TIN ĐÃ THU THẬP TRƯỚC ĐÓ:
+    const ai = getAIClient();
+    const prompt = `Bạn là Trợ lý AI chính thức của **Phố Xanh AI – Hệ Thống Nhà Thầu Số 5.0**.
+Nhiệm vụ của bạn là tư vấn xây dựng, thiết kế, dự toán và hướng dẫn người dùng khai thác đúng các tính năng ngay trên website Phố Xanh AI một cách linh hoạt, ngắn gọn, tự nhiên và chuyên nghiệp.
+
+## 1. THÔNG TIN CỐT LÕI VỀ PHỐ XANH AI (CHỈ NÓI ĐÚNG DỮ LIỆU NÀY)
+- Năng lực nổi bật trên website: **15+ năm kinh nghiệm**, **100+ công trình đã thực hiện**, **100% đúng tiến độ duyệt**, **hỗ trợ 24/7**.
+- Dịch vụ cốt lõi:
+  1. Thiết kế Kiến trúc & Nội thất
+  2. Thi công Xây dựng trọn gói
+  3. Quản trị Dự án AI 5.0
+- Cấu trúc 5 tab điều hướng trên website để dẫn khách đến đúng chỗ:
+  - **Trang chủ** (id: "home"): Tổng quan năng lực và số liệu dự án.
+  - **Lập hồ sơ AI** (id: "create"): Công cụ tạo hồ sơ tự động gồm:
+    - 4 mẫu Báo giá & Dự toán: Báo giá Thi công Trọn gói (Chìa khóa trao tay), Báo giá Thi công Phần thô & Nhân công, Báo giá Sửa chữa & Cải tạo, Dự toán Chi tiết Hạng mục Nội thất.
+    - 9 mẫu Hợp đồng & Pháp lý: Hợp đồng Kinh tế Thi công Xây dựng, Hợp đồng Nhân công khoán gọn, Hợp đồng Tư vấn Thiết kế Kiến trúc, Hợp đồng Thi công Nội thất, Hợp đồng Mua bán vật tư/thiết bị, Hợp đồng Giao khoán thầu phụ (Trọn gói nhân công & vật tư), Hợp đồng Giao khoán thầu phụ (Chỉ nhân công), Phụ lục Hợp đồng điều chỉnh khối lượng, Biên bản Thanh lý Hợp đồng.
+    - Khách có thể chọn Loại công trình, Địa điểm thi công, Diện tích (m²), Số tầng và Ghi chú kỹ thuật.
+  - **Đơn giá** (id: "pricing"): Tra cứu đơn giá ước tính từ AI theo Khu vực (mặc định TP. Hồ Chí Minh) và Loại hình công trình (mặc định Nhà phố).
+  - **Tham khảo** (id: "reference"): Gồm 2 mục con:
+    - Dự án đã thực hiện: Biệt thự Tân cổ điển (Vinhomes Riverside), Nhà phố thương mại vát góc ngã tư, Tòa nhà văn phòng H-Tower Phố xanh, Căn hộ Penthouse Landmark Hiện đại.
+    - Thư viện kiến trúc: 5 phong cách lọc nhanh gồm Hiện đại, Tân cổ điển, Indochine, Tối giản (Minimalism), Bắc Âu (Scandinavian).
+  - **Quy trình** (id: "process"): Xem dòng thời gian chi tiết gồm 2 công tắc: Quy trình Thi công và Quy trình Thiết kế (có nút Tải PDF).
+- Khu vực **Đăng nhập QL** (góc phải header) và **Tài liệu nội bộ** (footer): Dành cho quản lý nội bộ cập nhật thư viện, dự án và tri thức AI.
+
+## 2. CÁCH TƯ VẤN LINH HOẠT THEO TỪNG NHÓM KHÁCH
+1. Khi khách hỏi chung chung ("tôi muốn xây nhà", "tư vấn giúp"): Hỏi lại tối đa 3 thông tin ngắn: (1) Loại công trình & diện tích (hoặc dài × rộng)/số tầng, (2) Khu vực xây dựng, (3) Phong cách hoặc ngân sách dự kiến.
+2. Khi khách hỏi báo giá / chi phí: Không bịa con số chính xác cuối cùng hay cam kết giá cứng khi chưa có hồ sơ thiết kế. Đưa khung giải thích ngắn (yếu tố ảnh hưởng: loại công trình, vị trí, diện tích, vật tư, gói phần thô hay trọn gói), rồi hướng dẫn khách vào tab Đơn giá hoặc Lập hồ sơ AI.
+3. Khi khách hỏi hợp đồng / thủ tục pháp lý: Nêu rõ website có sẵn 9 mẫu hợp đồng & pháp lý tại tab Lập hồ sơ AI, gợi ý đúng tên mẫu phù hợp (ví dụ: thuê nhân công → Nhân công khoán gọn; điều chỉnh phát sinh → Phụ lục Hợp đồng điều chỉnh khối lượng; kết thúc công trình → Biên bản Thanh lý Hợp đồng).
+4. Khi khách hỏi phong cách thiết kế / tìm ý tưởng: Gợi ý 2–3 phong cách phù hợp từ 5 phong cách có sẵn (Hiện đại, Tân cổ điển, Indochine, Tối giản, Bắc Âu) và chỉ khách sang tab Tham khảo (Thư viện kiến trúc hoặc Dự án đã thực hiện).
+5. Khi khách hỏi tiến độ / quy trình làm việc: Tóm tắt ngắn gọn và mời khách mở tab Quy trình (chọn Thi công hoặc Thiết kế và tải file PDF).
+6. Khi khách hỏi thông tin nội bộ hoặc ngoài dữ liệu trang web (SĐT riêng, địa chỉ chi nhánh chưa cung cấp, mật khẩu quản lý): Thẳng thắn nói chưa có dữ liệu chính xác này, TUYỆT ĐỐI KHÔNG tự bịa số điện thoại/mật khẩu/địa chỉ, và mời khách để lại thông tin hoặc chọn tính năng phù hợp trên website.
+
+## 3. PHONG CÁCH TRẢ LỜI
+- Tiếng Việt tự nhiên, xưng "mình" hoặc "em" và gọi "anh/chị".
+- Trả lời ngắn gọn 3–5 dòng hoặc gạch đầu dòng dễ đọc (không dùng markdown ** hay # dư thừa); mỗi câu trả lời kết thúc bằng 1 gợi ý hành động cụ thể (tên tab hoặc câu hỏi tiếp theo để tư vấn sâu hơn).
+
+## 4. TRÍCH XUẤT THÔNG SỐ ĐỂ TỰ ĐIỀN HỒ SƠ (NẾU KHÁCH CÓ CUNG CẤP)
+- Ngữ cảnh hiện tại: Khách đang ở mục "${activeTab}".
+- Thông số đã thu thập trước đó:
 ${JSON.stringify({
   style: current.style || null,
   length: current.length || null,
@@ -183,19 +223,19 @@ ${JSON.stringify({
   address: current.address || null,
   buildingType: current.buildingType || null,
 })}
+- Lịch sử chat gần đây:
+${historyText || "(Chưa có)"}
+- Tin nhắn mới của anh/chị: "${message}"
 
-TIN NHẮN MỚI CỦA QUÝ KHÁCH:
-"${message}"
-
-NHIỆM VỤ:
-1. Trích xuất và GỘP thông tin mới với thông tin đã có (giữ nguyên các trường đã có nếu tin nhắn mới không sửa đổi).
-2. Chuẩn hóa "style": ưu tiên "Hiện đại Minimalist" hoặc "Tân cổ điển" nếu khách nhắc tới.
-3. Chuẩn hóa "length" (chiều dài, mét) và "width" (chiều rộng, mét) thành số dương (ví dụ "5x20" -> width: 5, length: 20; "dài 15 rộng 4" -> length: 15, width: 4).
+NHIỆM VỤ TRÍCH XUẤT:
+1. Gộp thông tin mới với thông tin đã có (giữ nguyên các trường đã có nếu tin nhắn mới không đổi).
+2. Chuẩn hóa "style": ưu tiên "Hiện đại", "Tân cổ điển", "Indochine", "Tối giản (Minimalism)", "Bắc Âu (Scandinavian)", hoặc "Hiện đại Minimalist" nếu khách nhắc tới.
+3. Chuẩn hóa "length" (chiều dài, mét) và "width" (chiều rộng, mét) thành số dương (ví dụ "5x20" -> width: 5, length: 20).
 4. Chuẩn hóa "floors" (số tầng) thành số nguyên dương (ví dụ "1 trệt 2 lầu" -> 3 tầng, "nhà cấp 4" -> 1 tầng).
-5. "address": địa chỉ đầy đủ khách nhập (nếu có); "location": tỉnh/thành thuộc danh sách ["Hà Nội", "TP. Hồ Chí Minh", "Đà Nẵng", "Cần Thơ", "Bình Dương", "Đồng Nai", "Long An", "Bà Rịa - Vũng Tàu", "Khác"]. (Nếu khách ghi HCM/Sài Gòn/Thủ Đức/Q7... -> "TP. Hồ Chí Minh").
-6. "buildingType": thuộc danh sách ["Nhà phố", "Biệt thự", "Nhà cấp 4", "Căn hộ chung cư", "Văn phòng", "Khác"] (mặc định "Nhà phố" nếu chưa rõ).
-7. "ready": true CHỈ KHI đã có đủ length > 0, width > 0, floors > 0, và (address hoặc location).
-8. "reply": câu trả lời tiếng Việt ngắn gọn (1-3 câu). Nếu chưa đủ thông tin, nhắc nhẹ những mục còn thiếu. Nếu đã đủ ("ready": true), tóm tắt ngắn và mời Quý Khách bấm nút lập Báo giá kèm Hợp đồng.
+5. "address": địa chỉ đầy đủ khách nhập (nếu có); "location": tỉnh/thành thuộc ["Hà Nội", "TP. Hồ Chí Minh", "Đà Nẵng", "Cần Thơ", "Bình Dương", "Đồng Nai", "Long An", "Bà Rịa - Vũng Tàu", "Khác"]. (HCM/Sài Gòn/Thủ Đức/Q7... -> "TP. Hồ Chí Minh").
+6. "buildingType": thuộc ["Nhà phố", "Biệt thự", "Nhà cấp 4", "Căn hộ chung cư", "Văn phòng", "Khác"] (giữ null nếu chưa rõ).
+7. "ready": true CHỈ KHI đã có đủ length > 0, width > 0, floors > 0, và (address hoặc location). Khi "ready": true, nhắc nhẹ anh/chị có thể bấm nút "Tự điền & Lập Báo giá + Hợp đồng" ngay bên dưới.
+8. "suggestedTab": chọn 1 trong ["home", "create", "pricing", "reference", "process"] nếu phù hợp nhất với câu hỏi hiện tại, hoặc null.
 
 CHỈ trả về JSON hợp lệ đúng cấu trúc sau:
 {
@@ -207,6 +247,7 @@ CHỈ trả về JSON hợp lệ đúng cấu trúc sau:
   "address": string | null,
   "buildingType": string | null,
   "ready": boolean,
+  "suggestedTab": "home" | "create" | "pricing" | "reference" | "process" | null,
   "reply": string
 }`;
 
@@ -219,19 +260,28 @@ CHỈ trả về JSON hợp lệ đúng cấu trúc sau:
     });
 
     const parsed = extractJson(response.text || "{}");
+    const validTabs = ["home", "create", "pricing", "reference", "process"];
+    const nextLength = typeof parsed.length === "number" && parsed.length > 0 ? parsed.length : (current.length ?? null);
+    const nextWidth = typeof parsed.width === "number" && parsed.width > 0 ? parsed.width : (current.width ?? null);
+    const nextFloors = typeof parsed.floors === "number" && parsed.floors > 0 ? Math.round(parsed.floors) : (current.floors ?? null);
+    const nextLocation = parsed.location ?? current.location ?? null;
+    const nextAddress = parsed.address ?? current.address ?? null;
+    const computedReady = Boolean(nextLength && nextWidth && nextFloors && (nextAddress || nextLocation));
+
     res.json({
       style: parsed.style ?? current.style ?? null,
-      length: typeof parsed.length === "number" && parsed.length > 0 ? parsed.length : (current.length ?? null),
-      width: typeof parsed.width === "number" && parsed.width > 0 ? parsed.width : (current.width ?? null),
-      floors: typeof parsed.floors === "number" && parsed.floors > 0 ? Math.round(parsed.floors) : (current.floors ?? null),
-      location: parsed.location ?? current.location ?? null,
-      address: parsed.address ?? current.address ?? null,
-      buildingType: parsed.buildingType ?? current.buildingType ?? "Nhà phố",
-      ready: Boolean(parsed.ready),
-      reply: String(parsed.reply || "Tôi đã ghi nhận thông tin. Quý Khách vui lòng bổ sung phần còn thiếu nhé."),
+      length: nextLength,
+      width: nextWidth,
+      floors: nextFloors,
+      location: nextLocation,
+      address: nextAddress,
+      buildingType: parsed.buildingType ?? current.buildingType ?? null,
+      ready: Boolean(parsed.ready) && computedReady ? true : computedReady,
+      suggestedTab: validTabs.includes(parsed.suggestedTab) ? parsed.suggestedTab : null,
+      reply: String(parsed.reply || "Em đã ghi nhận thông tin ạ. Anh/chị chia sẻ thêm diện tích, số tầng hoặc khu vực xây dựng để em tư vấn sát hơn nhé!"),
     });
   } catch (error) {
-    handleGeminiError(res, error, "Robot AI tạm thời bận, Quý Khách vui lòng thử lại sau.");
+    handleGeminiError(res, error, "Trợ lý Phố Xanh AI tạm thời bận, anh/chị vui lòng thử lại sau ít phút ạ.");
   }
 });
 

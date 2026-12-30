@@ -9,9 +9,9 @@ import {
   RotateCcw,
   FileText,
   CheckCircle2,
-  HelpCircle,
-  GripHorizontal,
+  ArrowUpRight,
 } from 'lucide-react';
+import type { NavTabId } from './Navigation';
 
 export interface RobotCollectedInfo {
   style: string | null;
@@ -27,12 +27,30 @@ interface ChatMessage {
   id: string;
   role: 'robot' | 'user';
   text: string;
+  suggestedTab?: NavTabId | null;
 }
 
 interface RobotGuideProps {
+  activeTabLabel: string;
+  onNavigateTab: (tabId: NavTabId) => void;
   onComplete: (info: RobotCollectedInfo) => Promise<void> | void;
   isGenerating: boolean;
 }
+
+const QUICK_PROMPTS = [
+  'Tư vấn báo giá nhà phố',
+  'Chọn mẫu hợp đồng phù hợp',
+  'Gợi ý phong cách thiết kế',
+  'Xem quy trình thi công',
+];
+
+const TAB_LABELS: Record<NavTabId, string> = {
+  home: 'Trang chủ',
+  create: 'Lập hồ sơ AI',
+  pricing: 'Đơn giá',
+  reference: 'Tham khảo',
+  process: 'Quy trình',
+};
 
 const INITIAL_INFO: RobotCollectedInfo = {
   style: null,
@@ -41,21 +59,20 @@ const INITIAL_INFO: RobotCollectedInfo = {
   floors: null,
   location: null,
   address: null,
-  buildingType: 'Nhà phố',
+  buildingType: null,
 };
 
 const GREETING_TEXT =
-  'Xin Chào Quý Khách! Bạn đang muốn xây nhà kiểu Hiện đại Minimalist hay Tân cổ điển? Vui lòng cho tôi biết chiều dài (m), chiều rộng (m), số tầng và địa chỉ xây dựng. Tôi sẽ báo giá kèm theo hợp đồng cụ thể!';
+  'Xin chào anh/chị! Em là Trợ lý Phố Xanh AI (hỗ trợ 24/7). Anh/chị cần tư vấn báo giá, chọn mẫu hợp đồng, gợi ý phong cách thiết kế, hay muốn em tự điền hồ sơ từ kích thước đất & số tầng ạ?';
 
-const GUIDE_TEXT = `Hướng dẫn nhanh 4 bước khởi tạo hồ sơ:
-1. Nhấn "Tạo hồ sơ mới" ở thanh menu trên.
-2. Chọn loại Báo giá hoặc Hợp đồng ở cột bên trái.
-3. Điền loại công trình, địa điểm, diện tích, số tầng (hoặc để tôi tự điền giúp bạn!).
-4. Bấm "Tạo Hồ Sơ Mới", sau đó có thể Rà soát Pháp lý 2026 và Lưu File PDF A4.`;
-
-export const RobotGuide: React.FC<RobotGuideProps> = ({ onComplete, isGenerating }) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const [showBubble, setShowBubble] = useState(true);
+export const RobotGuide: React.FC<RobotGuideProps> = ({
+  activeTabLabel,
+  onNavigateTab,
+  onComplete,
+  isGenerating,
+}) => {
+  const [open, setOpen] = useState(false);
+  const [showGreeting, setShowGreeting] = useState(true);
   const [input, setInput] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [info, setInfo] = useState<RobotCollectedInfo>(INITIAL_INFO);
@@ -69,18 +86,19 @@ export const RobotGuide: React.FC<RobotGuideProps> = ({ onComplete, isGenerating
 
   useEffect(() => {
     scrollEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, isSending, isOpen]);
+  }, [messages, isSending, open]);
 
+  // Tự động ẩn bong bóng chào sau 5 giây
   useEffect(() => {
-    const timer = setTimeout(() => setShowBubble(false), 5000);
+    const timer = setTimeout(() => setShowGreeting(false), 5000);
     return () => clearTimeout(timer);
   }, []);
 
   const handleToggleOpen = () => {
     if (draggingRef.current) return;
-    setIsOpen(prev => {
+    setOpen(prev => {
       const next = !prev;
-      if (next) setShowBubble(false);
+      if (next) setShowGreeting(false);
       return next;
     });
   };
@@ -92,19 +110,12 @@ export const RobotGuide: React.FC<RobotGuideProps> = ({ onComplete, isGenerating
     setMessages([{ id: `greeting-${Date.now()}`, role: 'robot', text: GREETING_TEXT }]);
   };
 
-  const handleShowGuide = () => {
-    setMessages(prev => [
-      ...prev,
-      { id: `u-${Date.now()}`, role: 'user', text: 'Hướng dẫn các bước khởi tạo hồ sơ' },
-      { id: `r-${Date.now() + 1}`, role: 'robot', text: GUIDE_TEXT },
-    ]);
-  };
-
   const sendMessage = async (textOverride?: string) => {
     const text = (textOverride ?? input).trim();
     if (!text || isSending || isGenerating) return;
 
     const userMsg: ChatMessage = { id: `u-${Date.now()}`, role: 'user', text };
+    const nextHistory = [...messages, userMsg].slice(-6);
     setMessages(prev => [...prev, userMsg]);
     if (!textOverride) setInput('');
     setIsSending(true);
@@ -113,7 +124,12 @@ export const RobotGuide: React.FC<RobotGuideProps> = ({ onComplete, isGenerating
       const response = await fetch('/api/gemini/robot-parse', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: text, current: info }),
+        body: JSON.stringify({
+          message: text,
+          current: info,
+          activeTab: activeTabLabel,
+          history: nextHistory.map(m => ({ role: m.role, text: m.text })),
+        }),
       });
       const data = await response.json();
       if (!response.ok) {
@@ -127,7 +143,7 @@ export const RobotGuide: React.FC<RobotGuideProps> = ({ onComplete, isGenerating
         floors: data.floors ?? info.floors,
         location: data.location ?? info.location,
         address: data.address ?? info.address,
-        buildingType: data.buildingType ?? info.buildingType ?? 'Nhà phố',
+        buildingType: data.buildingType ?? info.buildingType,
       };
 
       const computedReady =
@@ -149,9 +165,8 @@ export const RobotGuide: React.FC<RobotGuideProps> = ({ onComplete, isGenerating
           role: 'robot',
           text:
             data.reply ||
-            (computedReady
-              ? 'Tôi đã ghi nhận đầy đủ thông tin! Quý Khách nhấn nút bên dưới để tôi lập Báo giá và Hợp đồng cụ thể.'
-              : 'Tôi đã ghi nhận. Quý Khách vui lòng bổ sung thêm thông tin còn thiếu nhé!'),
+            'Em đã ghi nhận thông tin ạ. Anh/chị chia sẻ thêm để em tư vấn sát hơn nhé!',
+          suggestedTab: data.suggestedTab || null,
         },
       ]);
     } catch (err: any) {
@@ -160,7 +175,7 @@ export const RobotGuide: React.FC<RobotGuideProps> = ({ onComplete, isGenerating
         {
           id: `err-${Date.now()}`,
           role: 'robot',
-          text: err?.message || 'Xin lỗi Quý Khách, hệ thống đang bận. Vui lòng thử lại sau giây lát.',
+          text: err?.message || 'Xin lỗi anh/chị, hệ thống đang bận. Vui lòng thử lại sau giây lát ạ.',
         },
       ]);
     } finally {
@@ -181,7 +196,7 @@ export const RobotGuide: React.FC<RobotGuideProps> = ({ onComplete, isGenerating
       {
         id: `gen-${Date.now()}`,
         role: 'robot',
-        text: 'Đã điền thông tin vào hồ sơ! Đang tự động lập Báo giá thi công trọn gói kèm Hợp đồng kinh tế cho Quý Khách...',
+        text: 'Em đã điền thông tin vào hồ sơ và đang tự động lập Báo giá trọn gói kèm Hợp đồng xây dựng cho anh/chị...',
       },
     ]);
     await onComplete(finalInfo);
@@ -190,193 +205,206 @@ export const RobotGuide: React.FC<RobotGuideProps> = ({ onComplete, isGenerating
       {
         id: `done-${Date.now()}`,
         role: 'robot',
-        text: 'Hoàn tất! Quý Khách có thể chuyển giữa tab Báo giá và Hợp đồng ngay trên màn hình để xem, rà soát pháp lý 2026 và lưu file PDF A4.',
+        text: 'Hoàn tất ạ! Anh/chị chuyển giữa 2 tab Báo giá và Hợp đồng trên màn hình để xem, rà soát pháp lý 2026 và lưu PDF A4.',
       },
     ]);
-    setIsOpen(false);
+    setOpen(false);
   };
 
   const area = info.length && info.width ? Math.round(info.length * info.width) : null;
+  const hasAnyCollected = Boolean(info.style || area || info.floors || info.address || info.location);
 
   return (
-    <div className="fixed bottom-20 right-4 md:bottom-6 md:right-6 z-[60] no-print flex flex-col items-end gap-3 pointer-events-none">
-      {/* Chat Panel */}
+    <div className="fixed bottom-20 right-4 md:bottom-6 md:right-6 z-40 no-print flex flex-col items-end gap-3 pointer-events-none">
+      {/* Khung chat kèm gợi ý câu hỏi nhanh */}
       <AnimatePresence>
-        {isOpen && (
+        {open && (
           <motion.div
             key="robot-panel"
-            initial={{ opacity: 0, y: 18, scale: 0.94 }}
+            initial={{ opacity: 0, y: 16, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 16, scale: 0.94 }}
-            transition={{ duration: 0.22 }}
-            className="pointer-events-auto w-[calc(100vw-2.5rem)] max-w-[380px] bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[75vh]"
+            exit={{ opacity: 0, y: 14, scale: 0.95 }}
+            transition={{ duration: 0.2 }}
+            className="pointer-events-auto w-[calc(100vw-2rem)] max-w-sm rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[72vh]"
           >
             {/* Header */}
-            <div className="bg-gradient-to-r from-[#0c4a6e] to-sky-600 text-white px-4 py-3.5 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center relative">
-                  <Bot size={22} className="text-sky-100" />
-                  <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-400 border-2 border-sky-700" />
+            <div className="bg-slate-900 text-white px-4 py-3 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-full bg-sky-600 flex items-center justify-center shrink-0">
+                  <Bot className="w-5 h-5" />
                 </div>
-                <div>
-                  <p className="font-black text-sm tracking-tight leading-none">Robot AI Phố Xanh</p>
-                  <p className="text-[10px] text-sky-100 mt-1 flex items-center gap-1">
-                    <Sparkles size={10} /> Tư vấn & lập báo giá + hợp đồng
-                  </p>
+                <div className="leading-tight min-w-0">
+                  <div className="text-sm font-semibold truncate">Trợ lý Phố Xanh AI</div>
+                  <div className="text-[11px] text-slate-300 truncate">
+                    Đang ở mục: {activeTabLabel} • Hỗ trợ 24/7
+                  </div>
                 </div>
               </div>
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
                   onClick={handleReset}
-                  className="p-2 rounded-xl hover:bg-white/15 transition-colors"
+                  className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
                   title="Bắt đầu lại"
                   aria-label="Bắt đầu lại cuộc trò chuyện"
                 >
-                  <RotateCcw size={15} />
+                  <RotateCcw className="w-4 h-4" />
                 </button>
                 <button
                   type="button"
-                  onClick={() => setIsOpen(false)}
-                  className="p-2 rounded-xl hover:bg-white/15 transition-colors"
-                  title="Thu gọn"
-                  aria-label="Thu gọn Robot AI"
+                  onClick={() => setOpen(false)}
+                  className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
+                  title="Đóng"
+                  aria-label="Đóng khung chat"
                 >
-                  <X size={18} />
+                  <X className="w-4 h-4" />
                 </button>
               </div>
             </div>
 
-            {/* Collected Summary Pills */}
-            <div className="px-3.5 py-2 bg-slate-50 border-b border-slate-100 flex flex-wrap gap-1.5 text-[10px] font-bold">
-              <span className={`px-2 py-1 rounded-lg border ${info.style ? 'bg-sky-50 text-sky-700 border-sky-200' : 'bg-white text-slate-400 border-slate-200'}`}>
-                Kiểu: {info.style || '...'}
-              </span>
-              <span className={`px-2 py-1 rounded-lg border ${area ? 'bg-sky-50 text-sky-700 border-sky-200' : 'bg-white text-slate-400 border-slate-200'}`}>
-                {info.length && info.width ? `${info.length}×${info.width}m (${area}m²)` : 'Dài × Rộng: ...'}
-              </span>
-              <span className={`px-2 py-1 rounded-lg border ${info.floors ? 'bg-sky-50 text-sky-700 border-sky-200' : 'bg-white text-slate-400 border-slate-200'}`}>
-                {info.floors ? `${info.floors} tầng` : 'Số tầng: ...'}
-              </span>
-              <span className={`px-2 py-1 rounded-lg border max-w-full truncate ${info.address || info.location ? 'bg-sky-50 text-sky-700 border-sky-200' : 'bg-white text-slate-400 border-slate-200'}`}>
-                {info.address || info.location || 'Địa chỉ: ...'}
-              </span>
+            {/* Gợi ý hỏi nhanh */}
+            <div className="p-3 bg-slate-50 border-b border-slate-200">
+              <div className="text-[11px] font-medium text-slate-500 mb-2 flex items-center gap-1">
+                <Sparkles className="w-3.5 h-3.5 text-sky-600" />
+                Gợi ý hỏi nhanh
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {QUICK_PROMPTS.map(prompt => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    disabled={isSending || isGenerating}
+                    onClick={() => sendMessage(prompt)}
+                    className="text-xs px-2.5 py-1.5 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-sky-500 hover:text-sky-700 transition-colors disabled:opacity-50"
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            {/* Messages */}
-            <div className="flex-1 overflow-y-auto p-3.5 space-y-2.5 bg-slate-50/40 min-h-[190px]">
+            {/* Thông số đã thu thập (chỉ hiện khi khách bắt đầu cung cấp) */}
+            {hasAnyCollected && (
+              <div className="px-3 py-2 bg-sky-50/60 border-b border-sky-100 flex flex-wrap gap-1.5 text-[10px] font-bold">
+                {info.style && (
+                  <span className="px-2 py-0.5 rounded-lg bg-white text-sky-700 border border-sky-200">
+                    Kiểu: {info.style}
+                  </span>
+                )}
+                {area && (
+                  <span className="px-2 py-0.5 rounded-lg bg-white text-sky-700 border border-sky-200">
+                    {info.length}×{info.width}m ({area}m²)
+                  </span>
+                )}
+                {info.floors && (
+                  <span className="px-2 py-0.5 rounded-lg bg-white text-sky-700 border border-sky-200">
+                    {info.floors} tầng
+                  </span>
+                )}
+                {(info.address || info.location) && (
+                  <span className="px-2 py-0.5 rounded-lg bg-white text-sky-700 border border-sky-200 max-w-full truncate">
+                    {info.address || info.location}
+                  </span>
+                )}
+              </div>
+            )}
+
+            {/* Danh sách tin nhắn */}
+            <div className="flex-1 overflow-y-auto p-3.5 space-y-2.5 bg-white min-h-[170px]">
               {messages.map(m => (
-                <div key={m.id} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                <div key={m.id} className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
                   <div
-                    className={`max-w-[85%] px-3.5 py-2.5 rounded-2xl text-xs leading-relaxed whitespace-pre-line shadow-sm ${
+                    className={`max-w-[88%] px-3.5 py-2.5 rounded-2xl text-xs leading-relaxed whitespace-pre-line shadow-sm ${
                       m.role === 'user'
                         ? 'bg-sky-600 text-white rounded-br-md'
-                        : 'bg-white text-slate-700 border border-slate-200 rounded-bl-md'
+                        : 'bg-slate-50 text-slate-700 border border-slate-200 rounded-bl-md'
                     }`}
                   >
                     {m.text}
                   </div>
+                  {m.role === 'robot' && m.suggestedTab && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onNavigateTab(m.suggestedTab!);
+                        setOpen(false);
+                      }}
+                      className="mt-1.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-700 text-[11px] font-semibold transition-colors"
+                    >
+                      Mở tab {TAB_LABELS[m.suggestedTab]}
+                      <ArrowUpRight className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
               ))}
               {isSending && (
                 <div className="flex justify-start">
-                  <div className="px-3.5 py-2.5 rounded-2xl rounded-bl-md bg-white border border-slate-200 text-xs text-slate-500 flex items-center gap-2">
-                    <Loader2 size={14} className="animate-spin text-sky-600" />
-                    Đang phân tích thông tin...
+                  <div className="px-3.5 py-2.5 rounded-2xl rounded-bl-md bg-slate-50 border border-slate-200 text-xs text-slate-500 flex items-center gap-2">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-600" />
+                    Đang trả lời...
                   </div>
                 </div>
               )}
               <div ref={scrollEndRef} />
             </div>
 
-            {/* Quick chips */}
-            {!isReady && (
-              <div className="px-3.5 py-2 bg-white border-t border-slate-100 flex flex-wrap gap-1.5">
-                {!info.style && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => sendMessage('Tôi muốn xây nhà kiểu Hiện đại Minimalist')}
-                      className="text-[10px] font-bold px-2.5 py-1.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 transition-colors"
-                    >
-                      Hiện đại Minimalist
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => sendMessage('Tôi muốn xây nhà kiểu Tân cổ điển')}
-                      className="text-[10px] font-bold px-2.5 py-1.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition-colors"
-                    >
-                      Tân cổ điển
-                    </button>
-                  </>
-                )}
-                <button
-                  type="button"
-                  onClick={handleShowGuide}
-                  className="text-[10px] font-bold px-2.5 py-1.5 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors flex items-center gap-1"
-                >
-                  <HelpCircle size={11} /> Hướng dẫn
-                </button>
-              </div>
-            )}
-
-            {/* Generate CTA */}
+            {/* Nút lập Báo giá + Hợp đồng khi đủ thông số */}
             {isReady && (
-              <div className="px-3.5 py-2.5 bg-emerald-50 border-t border-emerald-200">
+              <div className="px-3 py-2.5 bg-emerald-50 border-t border-emerald-200">
                 <button
                   type="button"
                   onClick={handleConfirmGenerate}
                   disabled={isGenerating}
-                  className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 shadow-md transition-all disabled:opacity-60"
+                  className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm transition-colors disabled:opacity-60"
                 >
                   {isGenerating ? (
                     <>
-                      <Loader2 size={15} className="animate-spin" />
+                      <Loader2 className="w-4 h-4 animate-spin" />
                       Đang lập Báo giá & Hợp đồng...
                     </>
                   ) : (
                     <>
-                      <FileText size={15} />
+                      <FileText className="w-4 h-4" />
                       Tự điền & Lập Báo giá + Hợp đồng
                     </>
                   )}
                 </button>
-                <p className="text-[10px] text-emerald-700 mt-1.5 flex items-center justify-center gap-1 font-medium">
-                  <CheckCircle2 size={11} /> Tự động điền hồ sơ & chuẩn pháp lý 2026
+                <p className="text-[10px] text-emerald-700 mt-1 flex items-center justify-center gap-1 font-medium">
+                  <CheckCircle2 className="w-3 h-3" /> Chuẩn pháp lý xây dựng 2026
                 </p>
               </div>
             )}
 
-            {/* Input */}
+            {/* Ô nhập tin nhắn */}
             <form
               onSubmit={e => {
                 e.preventDefault();
                 sendMessage();
               }}
-              className="p-3 bg-white border-t border-slate-100 flex items-center gap-2"
+              className="p-3 bg-white border-t border-slate-200 flex items-center gap-2"
             >
               <input
                 type="text"
                 value={input}
                 onChange={e => setInput(e.target.value)}
                 disabled={isSending || isGenerating}
-                placeholder="VD: Minimalist, dài 15m, rộng 5m, 3 tầng, TP.HCM..."
-                className="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500"
+                placeholder="Nhập câu hỏi hoặc kích thước đất, số tầng..."
+                className="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-100 focus:border-sky-600"
               />
               <button
                 type="submit"
                 disabled={!input.trim() || isSending || isGenerating}
-                className="w-10 h-10 rounded-xl bg-sky-600 hover:bg-sky-700 text-white flex items-center justify-center shrink-0 transition-all disabled:opacity-40"
+                className="w-10 h-10 rounded-xl bg-sky-600 hover:bg-sky-700 text-white flex items-center justify-center shrink-0 transition-colors disabled:bg-slate-200 disabled:text-slate-400"
                 aria-label="Gửi tin nhắn"
               >
-                <Send size={15} />
+                <Send className="w-4 h-4" />
               </button>
             </form>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Draggable Floating Robot Launcher + Nudge Bubble */}
+      {/* Bong bóng chào tự ẩn sau 5 giây + nút Robot nổi kéo thả được */}
       <motion.div
         drag
         dragMomentum={false}
@@ -391,47 +419,46 @@ export const RobotGuide: React.FC<RobotGuideProps> = ({ onComplete, isGenerating
         className="pointer-events-auto flex items-end gap-2.5 cursor-grab active:cursor-grabbing select-none touch-none"
       >
         <AnimatePresence>
-          {showBubble && !isOpen && (
+          {showGreeting && !open && (
             <motion.div
-              initial={{ opacity: 0, x: 10, scale: 0.92 }}
+              initial={{ opacity: 0, x: 10, scale: 0.95 }}
               animate={{ opacity: 1, x: 0, scale: 1 }}
-              exit={{ opacity: 0, x: 8, scale: 0.92 }}
-              className="relative max-w-[235px] bg-white border border-sky-200 shadow-xl rounded-2xl rounded-br-sm px-3.5 py-2.5 text-[11px] text-slate-700 leading-snug"
+              exit={{ opacity: 0, x: 8, scale: 0.95 }}
+              className="relative max-w-[230px] bg-white border border-slate-200 rounded-2xl rounded-br-sm shadow-lg p-3 pr-8 text-xs text-slate-700 leading-snug"
             >
               <button
                 type="button"
                 onClick={e => {
                   e.stopPropagation();
-                  setShowBubble(false);
+                  setShowGreeting(false);
                 }}
-                className="absolute -top-2 -left-2 w-5 h-5 rounded-full bg-slate-700 text-white flex items-center justify-center hover:bg-slate-900"
+                className="absolute top-2 right-2 text-slate-400 hover:text-slate-700 leading-none text-base"
                 aria-label="Đóng lời chào"
               >
-                <X size={11} />
+                ×
               </button>
-              <p className="font-bold text-sky-700 mb-0.5">Xin Chào Quý Khách!</p>
-              <p className="text-slate-600">
-                Bạn muốn xây nhà <span className="font-semibold">Minimalist</span> hay <span className="font-semibold">Tân cổ điển</span>? Chạm vào tôi để nhận báo giá & hợp đồng!
-              </p>
+              Xin chào anh/chị! Cần tư vấn báo giá, hợp đồng hay tra đơn giá?
             </motion.div>
           )}
         </AnimatePresence>
 
-        <motion.button
+        <button
           type="button"
           onClick={handleToggleOpen}
-          whileHover={{ scale: 1.06 }}
-          whileTap={{ scale: 0.95 }}
-          animate={isOpen ? { y: 0 } : { y: [0, -5, 0] }}
-          transition={isOpen ? { duration: 0.2 } : { duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
-          className="relative w-16 h-16 rounded-full bg-gradient-to-br from-sky-500 via-sky-600 to-[#0c4a6e] text-white shadow-2xl border-2 border-white ring-4 ring-sky-500/20 flex flex-col items-center justify-center"
-          aria-label="Mở Robot AI tư vấn"
-          title="Kéo để di chuyển • Chạm để mở Robot AI"
+          aria-label={open ? 'Đóng trợ lý tư vấn Phố Xanh AI' : 'Mở trợ lý tư vấn Phố Xanh AI'}
+          className="flex items-center gap-2.5 h-14 px-4 md:px-5 rounded-full bg-sky-600 hover:bg-sky-700 text-white shadow-xl ring-4 ring-sky-100 transition-transform hover:scale-105"
         >
-          <span className="absolute top-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-white animate-pulse" />
-          <Bot size={28} className="drop-shadow" />
-          <GripHorizontal size={12} className="text-sky-200/80 -mt-0.5" />
-        </motion.button>
+          {open ? (
+            <X className="w-6 h-6" />
+          ) : (
+            <>
+              <Bot className="w-6 h-6 shrink-0" />
+              <span className="hidden md:inline text-sm font-semibold whitespace-nowrap">
+                Tư vấn AI
+              </span>
+            </>
+          )}
+        </button>
       </motion.div>
     </div>
   );

@@ -1320,7 +1320,24 @@ export default function App() {
         </div>
       </footer>
 
-      <RobotGuide onComplete={handleRobotComplete} isGenerating={loading} />
+      <RobotGuide
+        activeTabLabel={
+          activeNavTab === 'home'
+            ? 'Trang chủ'
+            : activeNavTab === 'create'
+            ? 'Lập hồ sơ AI'
+            : activeNavTab === 'pricing'
+            ? 'Đơn giá'
+            : activeNavTab === 'reference'
+            ? 'Tham khảo'
+            : activeNavTab === 'process'
+            ? 'Quy trình'
+            : 'Tài liệu nội bộ'
+        }
+        onNavigateTab={handleChangeNavTab}
+        onComplete={handleRobotComplete}
+        isGenerating={loading}
+      />
 
       <AnimatePresence>
         {showAdminModal && (
