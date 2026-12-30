@@ -10,7 +10,6 @@ import {
 import { initializeApp } from 'firebase/app';
 import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from 'firebase/auth';
 import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, limit } from 'firebase/firestore';
-import { GoogleGenAI, Type } from "@google/genai";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -23,21 +22,8 @@ import { MarketPrices } from './components/MarketPrices';
 import { ProjectsView } from './components/ProjectsView';
 import { ArchitectureLibrary } from './components/ArchitectureLibrary';
 
-declare global {
-  interface Window {
-    aistudio?: {
-      hasSelectedApiKey: () => Promise<boolean>;
-      openSelectKey: () => Promise<void>;
-    };
-  }
-}
-
 // --- CONFIGURATION ---
-const getAIClient = () => {
-    const key = localStorage.getItem('phoxanh_api_key');
-    if (!key) throw new Error("Vui lòng đăng nhập bằng API Key.");
-    return new GoogleGenAI({ apiKey: key });
-};
+const ADMIN_PASSCODE = '090.6381-186';
 
 const CATEGORIES = [
   { 
@@ -125,17 +111,15 @@ const getTimeAgo = (timestamp: any) => {
 
 // --- COMPONENTS & TEMPLATES ---
 
-const LoginScreen = ({ onLogin, onGuestLogin }: { onLogin: (key: string) => void, onGuestLogin: () => void }) => {
+const LoginScreen = ({ onAdminLogin, onGuestLogin }: { onAdminLogin: () => void, onGuestLogin: () => void }) => {
     const [key, setKey] = useState('');
     
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        if (key.trim()) {
-            if (key.trim() === '090.6381-186' || key.trim().startsWith('AIzaSy') || key.trim().length > 10) {
-                onLogin(key.trim());
-            } else {
-                alert('Mã đăng nhập không hợp lệ!');
-            }
+        if (key.trim() === ADMIN_PASSCODE) {
+            onAdminLogin();
+        } else {
+            alert('Mật khẩu quản lý không đúng! Bạn có thể chọn "Vào hệ thống (Khách)" để sử dụng đầy đủ công cụ tạo hồ sơ AI.');
         }
     };
 
@@ -163,27 +147,27 @@ const LoginScreen = ({ onLogin, onGuestLogin }: { onLogin: (key: string) => void
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div>
                         <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2 ml-1">
-                            Mã đăng nhập / API Key
+                            Mật khẩu Quản lý (Tùy chọn)
                         </label>
                         <input 
                             type="password" 
                             className="w-full p-4 bg-slate-50/50 border border-slate-200 rounded-2xl focus:outline-none focus:ring-4 focus:ring-sky-500/20 focus:border-sky-500 font-mono text-sm transition-all shadow-inner"
-                            placeholder="Nhập mã quản lý hoặc Google Gemini API Key..."
+                            placeholder="Nhập mật khẩu để quản lý thư viện & dự án..."
                             value={key}
                             onChange={e => setKey(e.target.value)}
                         />
                         <p className="text-[10px] text-slate-400 mt-3 flex items-start gap-2 leading-relaxed ml-1">
                             <Info size={14} className="min-w-max text-sky-400" />
-                            Sử dụng mã quản lý hoặc API Key của Google để truy cập đầy đủ tính năng tạo hồ sơ.
+                            Tính năng AI chạy trực tiếp trên máy chủ. Khách truy cập có thể lập báo giá, hợp đồng và tra cứu giá thị trường ngay mà không cần nhập API Key.
                         </p>
                     </div>
-                    <button type="submit" className="w-full h-14 bg-slate-900 hover:bg-sky-600 text-white font-bold rounded-2xl transition-all shadow-lg hover:shadow-sky-500/25 uppercase tracking-widest text-[12px] flex justify-center items-center gap-3">
-                        <span>Đăng nhập hệ thống (Quản lý)</span>
+                    <button type="button" onClick={onGuestLogin} className="w-full h-14 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-2xl transition-all shadow-lg hover:shadow-sky-500/25 uppercase tracking-widest text-[12px] flex justify-center items-center gap-3">
+                        <span>Vào hệ thống (Lập hồ sơ AI)</span>
                         <ArrowRight size={16} />
                     </button>
-                    <button type="button" onClick={onGuestLogin} className="w-full h-14 bg-white hover:bg-slate-50 text-slate-700 font-bold rounded-2xl transition-all shadow-sm border border-slate-200 uppercase tracking-widest text-[12px] flex justify-center items-center gap-3">
-                        <span>Truy cập khách (Chỉ xem)</span>
-                        <ArrowRight size={16} />
+                    <button type="submit" className="w-full h-14 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-2xl transition-all shadow-sm uppercase tracking-widest text-[12px] flex justify-center items-center gap-3">
+                        <span>Đăng nhập Quản lý</span>
+                        <ShieldCheck size={16} />
                     </button>
                 </form>
             </motion.div>
@@ -428,10 +412,10 @@ const DocumentTemplate = React.forwardRef(({ data }: {data: any}, ref: any) => {
 // --- MAIN APP ---
 
 export default function App() {
-  const [isAuthenticated, setIsAuthenticated] = useState(!!localStorage.getItem('phoxanh_api_key'));
-  const [isGuest, setIsGuest] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(() => localStorage.getItem('phoxanh_role') === 'admin');
+  const [hasEnteredApp, setHasEnteredApp] = useState(() => localStorage.getItem('phoxanh_role') === 'admin');
   const [user, setUser] = useState<any>(null);
-  const [view, setView] = useState<'home' | 'generator' | 'result' | 'internal' | 'market' | 'workflow' | 'projects' | 'library'>('home');
+  const [view, setView] = useState<'home' | 'generator' | 'processing' | 'result' | 'internal' | 'market' | 'workflow' | 'projects' | 'library'>('home');
   const [loading, setLoading] = useState(false);
   const [history, setHistory] = useState<any[]>([]);
   const [result, setResult] = useState<any>(null);
@@ -483,13 +467,18 @@ export default function App() {
     */
   }, []);
 
-  if (!isAuthenticated && !isGuest) {
+  if (!hasEnteredApp) {
     return <LoginScreen 
-      onLogin={(key) => {
-        localStorage.setItem('phoxanh_api_key', key);
-        setIsAuthenticated(true);
+      onAdminLogin={() => {
+        localStorage.setItem('phoxanh_role', 'admin');
+        setIsAdmin(true);
+        setHasEnteredApp(true);
       }}
-      onGuestLogin={() => setIsGuest(true)}
+      onGuestLogin={() => {
+        localStorage.removeItem('phoxanh_role');
+        setIsAdmin(false);
+        setHasEnteredApp(true);
+      }}
     />
   }
 
@@ -581,54 +570,27 @@ export default function App() {
     if (!result || !result.content) return;
     setIsReviewingLegal(true);
     try {
-        const prompt = `Bạn là một chuyên gia pháp lý trong lĩnh vực xây dựng tại Việt Nam.
-Hãy rà soát kỹ văn bản dưới đây. Nhiệm vụ của bạn là:
-1. Kiểm tra tất cả các căn cứ pháp lý (Luật, Nghị định, Thông tư, Tiêu chuẩn, Quy chuẩn...) được nhắc đến trong văn bản.
-2. Nếu có văn bản nào đã cũ, hết hiệu lực hoặc có văn bản mới thay thế, hãy CẬP NHẬT chúng thành văn bản pháp luật MỚI NHẤT hiện hành đang có hiệu lực.
-3. Giữ nguyên hoàn toàn cấu trúc, văn phong và các nội dung khác của văn bản gốc.
-4. CHỈ trả về nội dung văn bản sau khi đã cập nhật, không giải thích gì thêm.
+      const response = await fetch('/api/gemini/review-legal', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: result.content }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.message || "Có lỗi xảy ra khi rà soát pháp lý.");
+      }
 
-VĂN BẢN GỐC:
-${result.content}`;
+      setResult((prev: any) => ({
+        ...prev,
+        content: data.content || prev.content,
+      }));
 
-        const response = await getAIClient().models.generateContent({
-            model: "gemini-3-flash-preview",
-            contents: prompt,
-        });
-        
-        const updatedContent = response.text;
-        
-        setResult(prev => ({
-            ...prev,
-            content: updatedContent
-        }));
-        
-        alert("Đã rà soát và cập nhật các căn cứ pháp lý thành công!");
-    } catch (error) {
-        console.error("Lỗi khi rà soát pháp lý:", error);
-        alert("Có lỗi xảy ra khi rà soát pháp lý. Vui lòng thử lại.");
+      alert("Đã rà soát và cập nhật các căn cứ pháp lý theo hệ thống pháp luật 2026 thành công!");
+    } catch (error: any) {
+      console.error("Lỗi khi rà soát pháp lý:", error);
+      alert(error?.message || "Có lỗi xảy ra khi rà soát pháp lý. Vui lòng thử lại.");
     } finally {
-        setIsReviewingLegal(false);
-    }
-  };
-
-  const generateImage = async (promptText: string) => {
-    try {
-        const response = await getAIClient().models.generateContent({
-          model: 'gemini-2.5-flash-image',
-          contents: {
-            parts: [{ text: promptText }]
-          },
-        });
-        for (const part of response.candidates?.[0]?.content?.parts || []) {
-          if (part.inlineData) {
-            return `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
-          }
-        }
-        return null;
-    } catch (e) {
-        console.error("Image generation error:", e);
-        return null;
+      setIsReviewingLegal(false);
     }
   };
 
@@ -641,13 +603,15 @@ ${result.content}`;
       if (file.type.startsWith('text/') || file.name.endsWith('.md') || file.name.endsWith('.csv') || file.name.endsWith('.json')) {
         const text = await file.text();
         try {
-          const catResponse = await getAIClient().models.generateContent({
-            model: "gemini-3-flash-preview",
-            contents: `Phân loại tài liệu sau đây thuộc nhóm nào trong ngành xây dựng (ví dụ: Báo giá, Hợp đồng, Biện pháp thi công, Tiêu chuẩn, Bản vẽ, Khác...)? Chỉ trả về tên phân loại trong ngoặc vuông, ví dụ [PHÂN LOẠI: BÁO GIÁ].\n\nNội dung:\n${text.substring(0, 3000)}`
+          const response = await fetch('/api/gemini/classify-document', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text }),
           });
-          const category = catResponse.text.trim();
+          const data = await response.json();
+          const category = data.category || '[PHÂN LOẠI: CHƯA XÁC ĐỊNH]';
           setInternalData(prev => prev + (prev ? '\n\n' : '') + `--- Tài liệu: ${file.name} | ${category} ---\n` + text);
-        } catch (err) {
+        } catch {
           setInternalData(prev => prev + (prev ? '\n\n' : '') + `--- Tài liệu: ${file.name} | [PHÂN LOẠI: CHƯA XÁC ĐỊNH] ---\n` + text);
         }
         setUploading(false);
@@ -659,29 +623,24 @@ ${result.content}`;
             const base64Data = (reader.result as string).split(',')[1];
             const mimeType = file.type || 'application/pdf';
 
-            const response = await getAIClient().models.generateContent({
-              model: "gemini-3-flash-preview",
-              contents: {
-                parts: [
-                  {
-                    inlineData: {
-                      data: base64Data,
-                      mimeType: mimeType
-                    }
-                  },
-                  {
-                    text: "Trích xuất toàn bộ văn bản từ tài liệu này một cách chính xác nhất. Ở dòng đầu tiên của kết quả, BẮT BUỘC thêm một thẻ phân loại tài liệu dựa trên nội dung (ví dụ: [PHÂN LOẠI: BÁO GIÁ], [PHÂN LOẠI: HỢP ĐỒNG], [PHÂN LOẠI: QUY TRÌNH], v.v.). Sau đó xuống dòng và in ra toàn bộ nội dung văn bản. Không thêm bình luận nào khác."
-                  }
-                ]
-              }
+            const response = await fetch('/api/gemini/extract-document', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ base64Data, mimeType }),
             });
-            const extractedText = response.text;
-            setInternalData(prev => prev + (prev ? '\n\n' : '') + `--- Tài liệu: ${file.name} ---\n` + extractedText);
-          } catch (err) {
+            const data = await response.json();
+            if (!response.ok) {
+              throw new Error(data.message || "Có lỗi xảy ra khi trích xuất văn bản từ tài liệu.");
+            }
+            setInternalData(prev => prev + (prev ? '\n\n' : '') + `--- Tài liệu: ${file.name} ---\n` + (data.text || ''));
+          } catch (err: any) {
             console.error("Lỗi trích xuất văn bản:", err);
-            alert("Có lỗi xảy ra khi trích xuất văn bản từ tài liệu.");
+            alert(err?.message || "Có lỗi xảy ra khi trích xuất văn bản từ tài liệu.");
           } finally {
             setUploading(false);
+            if (fileInputRef.current) {
+              fileInputRef.current.value = '';
+            }
           }
         };
         reader.onerror = () => {
@@ -695,24 +654,13 @@ ${result.content}`;
       alert("Có lỗi xảy ra khi tải tài liệu lên.");
       setUploading(false);
     }
-    
+
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
   };
 
   const handleGenerate = async (eOrDocName?: React.MouseEvent | string) => {
-    const key = localStorage.getItem('phoxanh_api_key');
-    if (!key) {
-      alert("Hệ thống chưa thấy đăng nhập. Vui lòng đăng nhập bằng API Key.");
-      return;
-    }
-
-    if (key === '090.6381-186') {
-      alert("Tính năng tạo hồ sơ bằng AI yêu cầu phải có Google Gemini API Key. Đăng nhập hiện tại chỉ có quyền quản lý thư viện và dự án.");
-      return;
-    }
-
     const targetSubType = typeof eOrDocName === 'string' ? eOrDocName : formData.subType;
     if (!targetSubType) return;
 
@@ -722,277 +670,51 @@ ${result.content}`;
 
     setLoading(true);
     setView('processing');
-    
+
     try {
-        let prompt = "";
-        
-        const isRecord = targetSubType.toLowerCase().includes('biên bản') || targetSubType.toLowerCase().includes('nhật ký');
-        const isDrawingList = targetSubType.toLowerCase().includes('bản vẽ thiết kế thi công');
-        const isDailyLog = targetSubType.toLowerCase().includes('nhật ký công trình');
-        const isArisingVolume = targetSubType.toLowerCase().includes('phát sinh') && targetSubType.toLowerCase().includes('khối lượng');
-        
-        let unitPrice = null;
-        if (targetSubType.toLowerCase().includes("báo giá")) {
-            if (formData.priceSource === 'manual' && formData.manualUnitPrice && parseInt(formData.manualUnitPrice) > 0) {
-                unitPrice = parseInt(formData.manualUnitPrice);
-            } else if (formData.priceSource === 'internal' && internalData) {
-                try {
-                    const priceResponse = await getAIClient().models.generateContent({
-                        model: "gemini-3-flash-preview",
-                        contents: `Dựa vào tài liệu nội bộ sau đây, hãy tìm và trích xuất ĐƠN GIÁ THI CÔNG CHUẨN (VNĐ/m2) áp dụng cho loại công trình "${formData.buildingType}" và gói "${targetSubType}". 
-Yêu cầu:
-- CHỈ trả về MỘT CON SỐ DUY NHẤT (ví dụ: 6500000). 
-- KHÔNG giải thích thêm. 
-- Nếu trong tài liệu không có đơn giá nào, hãy trả về số 0.
+      const response = await fetch('/api/gemini/generate-document', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          targetSubType,
+          formData,
+          internalData: useInternalData || formData.priceSource === 'internal' ? internalData : '',
+          useInternalData,
+        }),
+      });
 
-TÀI LIỆU NỘI BỘ:
-${internalData.substring(0, 15000)}`
-                    });
-                    const priceStr = priceResponse.text.replace(/[^0-9]/g, '');
-                    if (priceStr && parseInt(priceStr) > 100000) {
-                        unitPrice = parseInt(priceStr);
-                    }
-                } catch (err) {
-                    console.error("Lỗi trích xuất đơn giá nội bộ:", err);
-                }
-            } else if (formData.priceSource === 'market' || formData.priceSource === 'ai_estimate') {
-                try {
-                    const priceTarget = formData.priceSource === 'market' ? "hình thức Thi công Trọn gói (Chìa khóa trao tay)" : `gói "${targetSubType}"`;
-                    const priceResponse = await getAIClient().models.generateContent({
-                        model: "gemini-3-flash-preview",
-                        contents: `Hãy ước tính ĐƠN GIÁ THI CÔNG CHUẨN (VNĐ/m2) trung bình trên thị trường hiện nay áp dụng cho loại công trình "${formData.buildingType}" tại "${formData.location}" và ${priceTarget}.
-Yêu cầu:
-- CHỈ trả về MỘT CON SỐ DUY NHẤT (ví dụ: 6500000). 
-- KHÔNG giải thích thêm.`
-                    });
-                    const priceStr = priceResponse.text.replace(/[^0-9]/g, '');
-                    if (priceStr && parseInt(priceStr) > 100000) {
-                        unitPrice = parseInt(priceStr);
-                    }
-                } catch (err) {
-                    console.error("Lỗi ước tính đơn giá thị trường:", err);
-                }
-            }
-        }
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.message || "Có lỗi xảy ra khi khởi tạo hồ sơ.");
+      }
 
-        const basicArea = Number(formData.area) || 0;
-        const floors = Number(formData.floors) || 1;
-        const mongArea = basicArea * 0.5; 
-        const floorArea = basicArea * floors;
-        const maiArea = basicArea * 0.5;
-        const totalConvertedArea = mongArea + floorArea + maiArea;
-        const finalUnitPrice = unitPrice || (targetSubType.includes("Thô") ? 3850000 : 7000000);
-        const totalCost = totalConvertedArea * finalUnitPrice;
-
-        let projectInfo = `- Thông tin dự án: Loại công trình ${formData.buildingType}, địa điểm ${formData.location}, quy mô ${formData.area}m2, ${formData.floors} tầng.`;
-        if (targetSubType.toLowerCase().includes("báo giá") || targetSubType.toLowerCase().includes("hợp đồng")) {
-            projectInfo += `
-- HƯỚNG DẪN BẮT BUỘC VỀ GIÁ TRỊ TỔNG CỘNG:
-  + TỔNG DIỆN TÍCH SÀN QUY ĐỔI THI CÔNG: ${totalConvertedArea.toFixed(1)} m2. (KHÔNG ĐƯỢC TÍNH THEO DIỆN TÍCH ĐÁY/CƠ BẢN DO ĐÃ CÓ HỆ SỐ MÓNG MÁI)
-  + ĐƠN GIÁ: ${finalUnitPrice.toLocaleString('vi-VN')} VNĐ/m2.
-  + TỔNG GIÁ TRỊ LUÔN LÀ: ${totalCost.toLocaleString('vi-VN')} VNĐ.
-  => TRONG PHẦN BÁO GIÁ HAY HỢP ĐỒNG (VÍ DỤ ĐIỀU VỀ GIÁ TRỊ), BẮT BUỘC DÙNG DỮ LIỆU NÀY LÀM TỔNG GIÁ TRỊ.`;
-        }
-
-        if (isRecord) {
-            projectInfo = `- Thông tin dự án: Loại công trình ${formData.buildingType}, địa điểm ${formData.location}.
-- Đối tượng nghiệm thu/công việc: ${formData.acceptanceObject || 'Theo thực tế thi công'}
-- Thời gian: ${formData.acceptanceTime || 'Theo thực tế'}
-- Thành phần tham gia: ${formData.participants || 'Các bên liên quan'}`;
-        }
-
-        const baseD1D2D3 = `[D1 - ĐỊNH DANH]: Bạn là Kỹ sư, Chuyên gia với hơn 15 năm kinh nghiệm thực chiến, am hiểu sâu sắc các Quy chuẩn kỹ thuật quốc gia (QCVN), Tiêu chuẩn Việt Nam (TCVN) và các Nghị định pháp luật trong lĩnh vực xây dựng.
-[D2 - ĐÍCH ĐẾN]: Thực hiện nhiệm vụ soạn thảo văn bản chuyên nghiệp: "${targetSubType}".
-[D3 - DỮ LIỆU]:
-${projectInfo}
-- Ghi chú cụ thể của khách hàng: ${formData.situation}.`;
-
-        let formatInstructions = `[D5 - ĐỊNH DẠNG]:
-- BẮT BUỘC trình bày theo CHUẨN VĂN BẢN HÀNH CHÍNH CHUYÊN NGHIỆP, BỐ CỤC TRANG A4 THEO NGHỊ ĐỊNH 30/2020/NĐ-CP.
-- ĐỐI VỚI HỢP ĐỒNG XÂY DỰNG: BẮT BUỘC tuân thủ theo mẫu và quy định của NGHỊ ĐỊNH 37/2015/NĐ-CP (hoặc các nghị định sửa đổi, bổ sung liên quan về hợp đồng xây dựng).
-- ĐỐI VỚI HỒ SƠ QUẢN LÝ CHẤT LƯỢNG (Biên bản nghiệm thu, nhật ký...): BẮT BUỘC tuân thủ theo mẫu và quy định của NGHỊ ĐỊNH 06/2021/NĐ-CP về quản lý chất lượng, thi công xây dựng và bảo trì công trình xây dựng.
-- Phân chia rõ ràng thành các Phần, Điều, Khoản (ví dụ: ĐIỀU 1:..., 1.1..., 1.2...). TUYỆT ĐỐI KHÔNG SOẠN "ĐIỀU 6" HOẶC PHẦN "ĐIỀU 6" (NẾU CÓ HÃY ĐỔI TÊN HOẶC GỘP VÀO ĐIỀU KHÁC).
-- Trình bày bố cục outline (chỉ mục số, chữ) rõ ràng với các cấp độ tuyến tính (1., 1.1., a., b.).
-- Trình bày các đầu mục (1.1, 1.2...) in đậm. MỖI ĐẦU MỤC PHẢI BẮT ĐẦU Ở MỘT DÒNG MỚI. Nội dung chi tiết của đầu mục đó có thể viết liền sau tiêu đề trên cùng một dòng.
-- Sử dụng Markdown để in đậm các tiêu đề Điều, Khoản.
-- LOẠI BỎ HOÀN TOÀN các ký tự đặc biệt thừa thãi (như *, #, -, _ không cần thiết), giữ văn bản sạch sẽ, trang trọng.
-- BẮT BUỘC phải có MỤC LỤC (Table of Contents) ở đầu văn bản, liệt kê tất cả các phần chính.`;
-
-        if (isDrawingList) {
-            formatInstructions = `[D5 - ĐỊNH DẠNG VÀ NỘI DUNG CHUẨN]:
-- BẮT BUỘC trình bày theo CHUẨN VĂN BẢN HÀNH CHÍNH CHUYÊN NGHIỆP, BỐ CỤC TRANG A4 THEO NGHỊ ĐỊNH 30/2020/NĐ-CP.
-- NỘI DUNG CHÍNH: Liệt kê chi tiết DANH MỤC CÁC BẢN VẼ trong hồ sơ thiết kế thi công (Bao gồm: Kiến trúc, Kết cấu, Điện nước MEP, Nội thất...).
-- Trình bày dưới dạng bảng (sử dụng Markdown table) hoặc danh sách rõ ràng gồm: Số thứ tự, Ký hiệu bản vẽ, Tên bản vẽ, Tỷ lệ.
-- LOẠI BỎ HOÀN TOÀN các ký tự đặc biệt thừa thãi.
-- KHÔNG CẦN MỤC LỤC.`;
-        } else if (isArisingVolume) {
-            formatInstructions = `[D5 - ĐỊNH DẠNG VÀ NỘI DUNG CHUẨN]:
-- BẮT BUỘC trình bày theo CHUẨN VĂN BẢN HÀNH CHÍNH CHUYÊN NGHIỆP, BỐ CỤC TRANG A4 THEO NGHỊ ĐỊNH 30/2020/NĐ-CP.
-- NỘI DUNG CHÍNH: Biên bản xác nhận khối lượng phát sinh.
-- BẮT BUỘC trình bày chi tiết khối lượng phát sinh dưới dạng BẢNG TÍNH DỰ TOÁN (sử dụng Markdown table). Bảng phải có các cột: STT, Nội dung công việc phát sinh, Đơn vị tính, Khối lượng, Đơn giá, Thành tiền, Ghi chú.
-- Phía trên bảng cần có đầy đủ thông tin: Tên công trình, Hạng mục, Địa điểm, Thành phần tham gia xác nhận (Chủ đầu tư, Tư vấn giám sát, Nhà thầu thi công).
-- Phía dưới bảng cần có phần chốt tổng giá trị phát sinh (bằng số và bằng chữ) và chữ ký xác nhận của các bên.
-- LOẠI BỎ HOÀN TOÀN các ký tự đặc biệt thừa thãi.
-- KHÔNG CẦN MỤC LỤC.`;
-        } else if (isDailyLog) {
-            formatInstructions = `[D5 - ĐỊNH DẠNG VÀ NỘI DUNG CHUẨN]:
-- BẮT BUỘC trình bày theo CHUẨN VĂN BẢN HÀNH CHÍNH CHUYÊN NGHIỆP, BỐ CỤC TRANG A4 THEO NGHỊ ĐỊNH 30/2020/NĐ-CP.
-- NỘI DUNG CHÍNH: Đây là BIỂU MẪU VIẾT NHẬT KÝ THI CÔNG CÔNG TRÌNH tuân thủ tuyệt đối theo NGHỊ ĐỊNH 06/2021/NĐ-CP.
-- Bao gồm các thông tin bắt buộc: Ngày tháng năm, Tình hình thời tiết, Số lượng nhân công/thiết bị, Các công việc thi công trong ngày, Nghiệm thu công việc (nếu có), Sự cố phát sinh (nếu có), Chữ ký của Giám sát và Chỉ huy trưởng.
-- Trình bày rõ ràng, súc tích, chừa khoảng trống (bằng các dòng kẻ chấm hoặc gạch dưới) để ghi chép thực tế.
-- LOẠI BỎ HOÀN TOÀN các ký tự đặc biệt thừa thãi.
-- KHÔNG CẦN MỤC LỤC.`;
-        } else if (isRecord) {
-            formatInstructions = `[D5 - ĐỊNH DẠNG VÀ NỘI DUNG CHUẨN]:
-- BẮT BUỘC trình bày theo CHUẨN VĂN BẢN HÀNH CHÍNH CHUYÊN NGHIỆP, BỐ CỤC TRANG A4 THEO NGHỊ ĐỊNH 30/2020/NĐ-CP.
-- BẮT BUỘC tuân thủ theo mẫu và quy định của NGHỊ ĐỊNH 06/2021/NĐ-CP về quản lý chất lượng, thi công xây dựng và bảo trì công trình xây dựng.
-- Thành phần tham gia ký kết thường tinh gọn: Chủ đầu tư (Chủ nhà), Đại diện Đơn vị thi công (Chỉ huy trưởng/Kỹ thuật), và Tư vấn giám sát (nếu có).
-- Nội dung đánh giá cần thực tế, ngắn gọn, đi thẳng vào các tiêu chí kỹ thuật cốt lõi (ví dụ: kích thước hình học, độ thẳng đứng, mác bê tông, chủng loại vật tư...).
-- Bao gồm đầy đủ các mục: 
-  1. Tên công trình & Vị trí.
-  2. Đối tượng/Hạng mục nghiệm thu.
-  3. Thành phần trực tiếp nghiệm thu.
-  4. Thời gian và địa điểm nghiệm thu.
-  5. Đánh giá công việc xây dựng (Tài liệu làm căn cứ, Tiêu chuẩn áp dụng, Đánh giá chất lượng thực tế).
-  6. Kết luận (Đồng ý nghiệm thu chuyển bước thi công hay yêu cầu sửa chữa).
-  7. Chữ ký các bên (Chủ đầu tư, Giám sát, Thi công).
-- KHÔNG CẦN MỤC LỤC.
-- Trình bày các đầu mục in đậm. MỖI ĐẦU MỤC PHẢI BẮT ĐẦU Ở MỘT DÒNG MỚI. Nội dung chi tiết của đầu mục đó có thể viết liền sau tiêu đề trên cùng một dòng.
-- Sử dụng Markdown để in đậm các tiêu đề.
-- TUYỆT ĐỐI KHÔNG SỬ DỤNG ĐIỀU 6 trong bất kỳ nội dung nào.
-- LOẠI BỎ HOÀN TOÀN các ký tự đặc biệt thừa thãi, giữ văn bản sạch sẽ.
-- Tạo sẵn các dòng gạch dưới (_____) để các bên ký và ghi rõ họ tên ở cuối biên bản.`;
-        }
-
-        if (useInternalData && internalData) {
-            prompt = `${baseD1D2D3}
-- KHO TÀI LIỆU NỘI BỘ CỦA CÔNG TY (Đã được phân loại):
-${internalData}
-
-[D4 - ĐIỀU KIỆN]:
-1. Tuân thủ tuyệt đối các Quy chuẩn xây dựng và TCVN hiện hành.
-2. LỌC TÀI LIỆU: Kho tài liệu nội bộ bên trên chứa nhiều tệp với các [PHÂN LOẠI] khác nhau. Bạn PHẢI tự động đọc, đối chiếu với chủ đề yêu cầu ("${targetSubType}") và CHỈ SỬ DỤNG các tài liệu có phân loại/nội dung liên quan trực tiếp. Bỏ qua hoàn toàn các tài liệu không liên quan.
-3. TRUY XUẤT VÀ SỬ DỤNG CHÍNH XÁC dữ liệu từ các tài liệu nội bộ ĐÃ ĐƯỢC CHỌN LỌC.
-4. TUYỆT ĐỐI tuân thủ các đơn giá, quy trình, vật tư, và các điều khoản hợp đồng có trong tài liệu nội bộ phù hợp. KHÔNG ĐƯỢC tự ý sáng tạo, bịa đặt nếu trong tài liệu nội bộ đã quy định rõ.
-5. Tuyệt đối không bao gồm Tiêu ngữ Quốc hiệu.
-6. Văn phong hành chính, kỹ thuật chuẩn xác, chuyên nghiệp.
-
-${formatInstructions}`;
-        } else {
-            prompt = `${baseD1D2D3}
-
-[D4 - ĐIỀU KIỆN]:
-1. Tuân thủ tuyệt đối các Quy chuẩn xây dựng và TCVN hiện hành.
-2. Tuyệt đối không bao gồm Tiêu ngữ Quốc hiệu.
-3. Văn phong hành chính, kỹ thuật chuẩn xác, chuyên nghiệp.
-
-${formatInstructions}`;
-        }
-        
-        const response = await getAIClient().models.generateContent({
-          model: "gemini-3-flash-preview",
-          contents: prompt,
-        });
-        const content = response.text;
-
-        let timelineData = null;
-        if (!isRecord) {
-            try {
-                const timelineResponse = await getAIClient().models.generateContent({
-                    model: "gemini-3-flash-preview",
-                    contents: `Dựa vào thông tin công trình: ${formData.buildingType}, ${formData.floors} tầng, diện tích ${formData.area}m2. Hãy lập tiến độ thi công dự kiến.
-Trả về định dạng JSON là một mảng các object, mỗi object có các trường:
-- "task": Tên hạng mục (ví dụ: "Chuẩn bị mặt bằng", "Thi công móng", "Thi công phần thân", "Hoàn thiện", "Bàn giao")
-- "start": Tháng bắt đầu (số nguyên hoặc thập phân, từ 0)
-- "duration": Thời gian thi công (số tháng)
-Chỉ trả về JSON, không giải thích thêm.`,
-                    config: {
-                        responseMimeType: "application/json",
-                        responseSchema: {
-                            type: Type.ARRAY,
-                            items: {
-                                type: Type.OBJECT,
-                                properties: {
-                                    task: { type: Type.STRING },
-                                    start: { type: Type.NUMBER },
-                                    duration: { type: Type.NUMBER }
-                                },
-                                required: ["task", "start", "duration"]
-                            }
-                        }
-                    }
-                });
-                timelineData = JSON.parse(timelineResponse.text);
-            } catch (err) {
-                console.error("Lỗi trích xuất tiến độ:", err);
-                // Default timeline
-                timelineData = [
-                    { task: "Chuẩn bị mặt bằng", start: 0, duration: 0.5 },
-                    { task: "Thi công móng", start: 0.5, duration: 1 },
-                    { task: "Thi công phần thân", start: 1.5, duration: 2 },
-                    { task: "Hoàn thiện", start: 3.5, duration: 1.5 },
-                    { task: "Bàn giao", start: 5, duration: 0.5 }
-                ];
-            }
-        }
-        
-        const resObjForDisplay = { 
-            title: targetSubType, 
-            content: content || "", 
-            location: formData.location,
-            area: formData.area,
-            floors: formData.floors,
-            buildingType: formData.buildingType,
-            unitPrice: unitPrice,
-            timeline: timelineData,
-            acceptanceObject: formData.acceptanceObject,
-            acceptanceTime: formData.acceptanceTime,
-            participants: formData.participants,
-            mode: targetSubType.toLowerCase().includes('báo giá') ? 'pricing' : 'document',
-            timestamp: new Date().toISOString() 
-        };
-
-        const resObjForFirestore = { 
-            ...resObjForDisplay
-        };
-        
-        /* Firebase is disabled in this mockup
-        if (user) {
-            const db = getFirestore();
-            const appId = typeof __app_id !== 'undefined' ? __app_id : 'phoxanh-v5-pro';
-            try {
-                await addDoc(collection(db, 'artifacts', appId, 'users', user.uid, 'history'), resObjForFirestore);
-            } catch (firestoreError) {
-                console.warn("Firestore save error (possibly image size), displaying anyway...", firestoreError);
-            }
-        }
-        */
-
-        setResult(resObjForDisplay);
-        setView('result');
-    } catch (e) {
-        console.error("Initialization error:", e);
-        setView('generator');
+      setResult(data);
+      setView('result');
+    } catch (e: any) {
+      console.error("Initialization error:", e);
+      alert(e?.message || "Có lỗi xảy ra khi khởi tạo hồ sơ. Vui lòng thử lại.");
+      setView('generator');
     } finally {
-        setLoading(false);
+      setLoading(false);
     }
   };
 
   return (
     <div className="min-h-screen bg-[#f8fafc] text-slate-900 font-sans selection:bg-sky-200">
-      <Header currentUser={user} onLogout={() => {
-          localStorage.removeItem('phoxanh_api_key');
-          setIsAuthenticated(false);
-          setIsGuest(false);
-      }} onLogin={(key: string) => {
-          localStorage.setItem('phoxanh_api_key', key);
-          setIsAuthenticated(true);
-          setIsGuest(false);
-      }} onGuestLogin={() => {
-          localStorage.removeItem('phoxanh_api_key');
-          setIsAuthenticated(false);
-          setIsGuest(true);
-      }} isAuthenticated={isAuthenticated} isGuest={isGuest} />
+      <Header
+        currentUser={user}
+        isAdmin={isAdmin}
+        onAdminLogin={() => {
+          localStorage.setItem('phoxanh_role', 'admin');
+          setIsAdmin(true);
+          setHasEnteredApp(true);
+        }}
+        onSwitchToGuest={() => {
+          localStorage.removeItem('phoxanh_role');
+          setIsAdmin(false);
+          setHasEnteredApp(true);
+        }}
+      />
       
       <div className="bg-white/80 backdrop-blur-xl border-b border-slate-200/50 sticky top-[68px] z-40 no-print shadow-sm">
         <div className="container mx-auto flex overflow-x-auto scrollbar-hide">
@@ -1143,13 +865,13 @@ Chỉ trả về JSON, không giải thích thêm.`,
 
         {view === 'projects' && (
             <motion.div key="projects" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={{ duration: 0.4 }}>
-                <ProjectsView isAuthenticated={localStorage.getItem('phoxanh_api_key') === '090.6381-186'} />
+                <ProjectsView isAuthenticated={isAdmin} />
             </motion.div>
         )}
 
         {view === 'library' && (
             <motion.div key="library" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={{ duration: 0.4 }}>
-                <ArchitectureLibrary isAuthenticated={localStorage.getItem('phoxanh_api_key') === '090.6381-186'} />
+                <ArchitectureLibrary isAuthenticated={isAdmin} />
             </motion.div>
         )}
 
@@ -1301,7 +1023,7 @@ Chỉ trả về JSON, không giải thích thêm.`,
 
                     <div className="space-y-1">
                         <label className="text-[10px] font-black text-slate-400 uppercase tracking-tighter ml-1">Ghi chú yêu cầu kỹ thuật</label>
-                        <textarea placeholder="Nhập các lưu ý về vật liệu, phong cách hoặc yêu cầu pháp lý..." className="w-full p-4 rounded-xl border border-slate-200 bg-slate-50/50 text-sm h-32 focus:border-sky-500 focus:ring-4 focus:ring-sky-500/10 outline-none transition-all shadow-inner resize-none" onChange={e => setFormData({...formData, situation: e.target.value})} />
+                        <textarea value={formData.situation} placeholder="Nhập các lưu ý về vật liệu, phong cách hoặc yêu cầu pháp lý..." className="w-full p-4 rounded-xl border border-slate-200 bg-slate-50/50 text-sm h-32 focus:border-sky-500 focus:ring-4 focus:ring-sky-500/10 outline-none transition-all shadow-inner resize-none" onChange={e => setFormData({...formData, situation: e.target.value})} />
                     </div>
 
                     <div className="flex flex-col sm:flex-row justify-between items-center gap-4 pt-6 mt-4 border-t border-slate-100">
@@ -1310,9 +1032,9 @@ Chỉ trả về JSON, không giải thích thêm.`,
                             <label htmlFor="useInternal" className="text-[11px] font-bold uppercase tracking-wider text-slate-700 cursor-pointer">Sử dụng Tài liệu nội bộ</label>
                         </div>
 
-                        <button onClick={handleGenerate} disabled={loading || !formData.subType || !isAuthenticated} className="w-full sm:w-auto px-8 py-4 bg-slate-900 text-white font-bold uppercase tracking-widest rounded-xl hover:bg-sky-600 hover:shadow-lg hover:shadow-sky-500/20 disabled:opacity-50 disabled:bg-slate-300 transition-all flex items-center justify-center gap-2">
+                        <button onClick={handleGenerate} disabled={loading || !formData.subType} className="w-full sm:w-auto px-8 py-4 bg-slate-900 text-white font-bold uppercase tracking-widest rounded-xl hover:bg-sky-600 hover:shadow-lg hover:shadow-sky-500/20 disabled:opacity-50 disabled:bg-slate-300 transition-all flex items-center justify-center gap-2">
                             {loading ? <Loader2 className="animate-spin" size={18} /> : <ShieldCheck size={18}/>}
-                            {loading ? "Đang xử lý phân tích..." : (!isAuthenticated ? "Vui lòng đăng nhập để tạo hồ sơ" : "Tạo Hồ Sơ Mới")}
+                            {loading ? "Đang xử lý phân tích..." : "Tạo Hồ Sơ Mới"}
                         </button>
                     </div>
                 </div>
@@ -1407,12 +1129,12 @@ Chỉ trả về JSON, không giải thích thêm.`,
         <div className="container mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-6">
             <div className="flex items-center gap-3 opacity-50">
                 <div className="bg-slate-800 p-2 rounded text-white font-black text-xs">PX</div>
-                <span className="text-[10px] font-bold uppercase tracking-widest">Phố Xanh AI © 2024 - Công nghệ nhà thầu số</span>
+                <span className="text-[10px] font-bold uppercase tracking-widest">Phố Xanh AI © {new Date().getFullYear()} - Công nghệ nhà thầu số</span>
             </div>
             <div className="flex gap-8 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-                <a href="#" className="hover:text-sky-600">Quy chuẩn</a>
-                <a href="#" className="hover:text-sky-600">Pháp lý</a>
-                <a href="#" className="hover:text-sky-600">Hướng dẫn</a>
+                <button type="button" onClick={() => setView('workflow')} className="hover:text-sky-600 uppercase">Quy trình</button>
+                <button type="button" onClick={() => setView('generator')} className="hover:text-sky-600 uppercase">Tạo hồ sơ</button>
+                <button type="button" onClick={() => setView('internal')} className="hover:text-sky-600 uppercase">Tài liệu nội bộ</button>
             </div>
         </div>
       </footer>
@@ -1457,9 +1179,7 @@ Chỉ trả về JSON, không giải thích thêm.`,
   );
 }
 
-const Header = ({ currentUser, onLogout, onLogin, onGuestLogin, isAuthenticated, isGuest }: {currentUser: any, onLogout: () => void, onLogin: (key: string) => void, onGuestLogin: () => void, isAuthenticated: boolean, isGuest: boolean}) => {
-  const isAdmin = localStorage.getItem('phoxanh_api_key') === '090.6381-186';
-  
+const Header = ({ currentUser, isAdmin, onAdminLogin, onSwitchToGuest }: {currentUser: any, isAdmin: boolean, onAdminLogin: () => void, onSwitchToGuest: () => void}) => {
   return (
   <nav className="bg-white/80 backdrop-blur-xl border-b border-slate-200/60 sticky top-0 z-50 no-print transition-all">
     <div className="container mx-auto px-6 py-4 flex justify-between items-center">
@@ -1479,7 +1199,7 @@ const Header = ({ currentUser, onLogout, onLogin, onGuestLogin, isAuthenticated,
           <button 
             onClick={() => {
               if (isAdmin) {
-                onGuestLogin();
+                onSwitchToGuest();
               }
             }}
             className={`px-4 py-2 rounded-lg text-[11px] font-bold uppercase tracking-wider transition-all ${
@@ -1494,8 +1214,8 @@ const Header = ({ currentUser, onLogout, onLogin, onGuestLogin, isAuthenticated,
             onClick={() => {
               if (!isAdmin) {
                  const key = prompt("Vui lòng nhập mật khẩu Quản lý:");
-                 if (key === '090.6381-186') {
-                     onLogin(key);
+                 if (key === ADMIN_PASSCODE) {
+                     onAdminLogin();
                  } else if (key) {
                      alert("Mật khẩu không đúng.");
                  }
@@ -1511,13 +1231,13 @@ const Header = ({ currentUser, onLogout, onLogin, onGuestLogin, isAuthenticated,
           </button>
         </div>
         
-        {isAuthenticated && !isAdmin && (
+        {isAdmin && (
            <button 
-             onClick={onLogout}
+             onClick={onSwitchToGuest}
              className="hidden md:flex items-center gap-2 px-4 py-2 bg-slate-50/50 hover:bg-red-50 rounded-xl text-[11px] font-bold uppercase tracking-wider transition-all border border-slate-200 hover:border-red-200 hover:text-red-600 text-slate-500 shadow-sm"
-             title="Đăng xuất và xóa API Key"
+             title="Thoát chế độ quản lý"
            >
-             Thoát API Key
+             Thoát Quản lý
            </button>
         )}
         {currentUser && (

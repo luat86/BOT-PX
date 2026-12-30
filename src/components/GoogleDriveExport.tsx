@@ -14,8 +14,7 @@ export const GoogleDriveExport = ({ result }: { result: any }) => {
     checkConnection();
 
     const handleMessage = (event: MessageEvent) => {
-      const origin = event.origin;
-      if (!origin.endsWith('.run.app') && !origin.includes('localhost')) {
+      if (event.origin !== window.location.origin) {
         return;
       }
       if (event.data?.type === 'OAUTH_AUTH_SUCCESS') {
@@ -58,7 +57,7 @@ export const GoogleDriveExport = ({ result }: { result: any }) => {
       
       if (!response.ok) {
         if (data.error === "Google OAuth credentials not configured") {
-          alert("Chưa cấu hình Google OAuth credentials. Vui lòng thêm GOOGLE_CLIENT_ID và GOOGLE_CLIENT_SECRET trong phần Settings > Secrets.");
+          alert("Chưa cấu hình Google OAuth credentials. Vui lòng thêm GOOGLE_CLIENT_ID và GOOGLE_CLIENT_SECRET trong Vercel Environment Variables hoặc Settings > Secrets.");
           return;
         }
         throw new Error(data.error || 'Failed to get auth URL');

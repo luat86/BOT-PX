@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { Loader2, RefreshCw, MapPin, Home, DollarSign, TrendingUp } from 'lucide-react';
-import { GoogleGenAI } from '@google/genai';
 import { motion, AnimatePresence } from 'motion/react';
 
 const VIETNAM_PROVINCES = ["Hà Nội", "TP. Hồ Chí Minh", "Đà Nẵng", "Cần Thơ", "Bình Dương", "Đồng Nai", "Long An", "Bà Rịa - Vũng Tàu", "Khác"];
@@ -15,33 +14,21 @@ export const MarketPrices = () => {
   const fetchPrices = async () => {
     setIsLoading(true);
     try {
-      const apiKey = localStorage.getItem('phoxanh_api_key');
-      if (!apiKey) throw new Error("Missing API Key");
-      const ai = new GoogleGenAI({ apiKey });
-      const prompt = `Hãy ước tính đơn giá thị trường trung bình hiện tại (VNĐ/m2) chia làm 3 mức độ (Trung bình, Khá, Tốt) cho loại hình công trình "${buildingType}" tại khu vực "${location}".
-Trả về định dạng JSON chính xác với các trường sau (chỉ trả về số nguyên, không có dấu phẩy hay chữ):
-{
-  "turnkeyAverage": <đơn giá xây nhà trọn gói - Mức Trung bình>,
-  "turnkeyGood": <đơn giá xây nhà trọn gói - Mức Khá>,
-  "turnkeyExcellent": <đơn giá xây nhà trọn gói - Mức Tốt (Cao cấp)>,
-  "trend": "<xu hướng giá so với quý trước: tăng/giảm/ổn định>",
-  "notes": "<ghi chú ngắn gọn về tình hình thị trường>"
-}
-Chỉ trả về JSON, không giải thích thêm.`;
-
-      const response = await ai.models.generateContent({
-        model: "gemini-3-flash-preview",
-        contents: prompt,
-        config: {
-          responseMimeType: "application/json"
-        }
+      const response = await fetch('/api/gemini/market-prices', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ location, buildingType }),
       });
-      
-      const data = JSON.parse(response.text);
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.message || "Có lỗi xảy ra khi cập nhật đơn giá thị trường.");
+      }
+
       setPrices(data);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error fetching market prices:", error);
-      alert("Có lỗi xảy ra khi cập nhật đơn giá thị trường.");
+      alert(error?.message || "Có lỗi xảy ra khi cập nhật đơn giá thị trường.");
     } finally {
       setIsLoading(false);
     }

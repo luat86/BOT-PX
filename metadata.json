@@ -1,6 +1,6 @@
 {
   "name": "WED AI PHOXANH",
-  "description": "",
+  "description": "Phố Xanh AI - Hệ thống quản trị nhà thầu số, lập báo giá, hợp đồng và hồ sơ xây dựng chuẩn pháp lý 2026.",
   "requestFramePermissions": [],
-  "majorCapabilities": []
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
